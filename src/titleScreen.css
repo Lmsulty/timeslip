@@ -1,0 +1,302 @@
+/* ==========================================================
+   The title screen (first load) and the pause menu (Esc).
+   Shapes and sizes only: COLOURS are in src/theme.js (THEME.ui),
+   the --menu-* ones, plus --choice-* and --button-* for the buttons.
+
+   #overlay           = the title screen
+   #overlay.is-paused = the pause menu (after you've started playing)
+   Sizes use vh (1vh = 1% of the window's height) in a few places, so
+   everything fits on a short laptop screen (1280 x 720) too.
+   ========================================================== */
+
+#overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  /* Dark on the left behind the menu, fading out so the sky shows on the right */
+  background: linear-gradient(90deg, var(--menu-shade) 0%, var(--menu-shade-mid) 34%, transparent 52%);
+  color: var(--menu-text);
+  font-family: system-ui, sans-serif;
+  cursor: default; /* only the Play / Resume button starts the game */
+  user-select: none;
+  z-index: 4;
+}
+#overlay.is-paused {
+  /* The same fade, plus a little dimming over the whole game */
+  background:
+    linear-gradient(90deg, var(--menu-shade) 0%, var(--menu-shade-mid) 34%, transparent 52%),
+    linear-gradient(var(--menu-shade-paused), var(--menu-shade-paused));
+}
+
+/* Things that only show on one of the two screens */
+#overlay.is-paused .home-only,
+#overlay:not(.is-paused) .pause-only {
+  display: none;
+}
+
+/* ---- The menu column on the left ---- */
+.menu-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(500px, 88vw);
+  max-height: calc(100vh - 32px);
+  margin-left: clamp(24px, 5vw, 72px);
+  overflow-y: auto; /* only on a really small window: scroll instead of cutting off */
+  cursor: default;
+  scrollbar-width: thin;
+  scrollbar-color: var(--menu-section-border) transparent;
+}
+/* Order, top to bottom. Title screen: story, Play, then Controls/Settings.
+   Pause menu: Resume, Controls, Settings, then the story. */
+.menu-kicker { order: 1; }
+.menu-title { order: 2; }
+.menu-rule { order: 3; }
+.menu-story { order: 4; }
+.menu-play { order: 5; }
+.menu-sections { order: 6; }
+#overlay.is-paused .menu-play { order: 4; }
+#overlay.is-paused .menu-sections { order: 5; }
+#overlay.is-paused .menu-story { order: 6; }
+
+.menu-kicker {
+  font: 600 12px ui-monospace, monospace;
+  letter-spacing: 0.3em;
+  color: var(--menu-accent);
+  opacity: 0.8;
+}
+.menu-title {
+  margin: 6px 0 0;
+  font: 800 clamp(52px, 10vh, 76px)/1 system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  /* The title fades from white to pale blue, top to bottom */
+  background: linear-gradient(180deg, var(--menu-title-top) 30%, var(--menu-title-bottom) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.menu-title-small {
+  font-size: clamp(40px, 7vh, 52px);
+}
+.menu-rule {
+  flex: none;
+  height: 2px;
+  margin: clamp(12px, 2.4vh, 18px) 0;
+  background: linear-gradient(90deg, var(--menu-accent), transparent);
+}
+
+/* ---- Play / Resume ---- */
+.menu-play {
+  flex: none;
+  margin-top: 12px;
+  padding: clamp(11px, 2vh, 15px);
+  font: 700 18px system-ui, sans-serif;
+  letter-spacing: 0.25em;
+  color: var(--menu-play-text);
+  background: var(--menu-play-bg);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 0 24px var(--menu-play-glow);
+  cursor: pointer;
+}
+.menu-play:hover {
+  background: var(--menu-play-hover);
+}
+#overlay.is-paused .menu-play {
+  margin-top: 0;
+}
+
+/* ---- Fold-out sections: Controls, Settings, Story ---- */
+.menu-section {
+  flex: none;
+  margin-top: 10px;
+  background: var(--menu-section-bg);
+  border: 1px solid var(--menu-section-border);
+  border-radius: 8px;
+}
+.menu-section-head {
+  display: block;
+  width: 100%;
+  padding: 10px 14px;
+  font: 600 13px ui-monospace, monospace;
+  letter-spacing: 0.2em;
+  text-align: left;
+  color: var(--menu-accent);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.menu-section-head:hover {
+  background: var(--menu-section-hover);
+}
+.menu-section-head::after {
+  content: '+';
+  float: right;
+}
+.menu-section.is-open > .menu-section-head::after {
+  content: '\2013'; /* a dash: click to fold it away */
+}
+.menu-section-body {
+  display: none;
+  padding: 2px 14px 12px;
+  font-size: 14px;
+}
+.menu-section.is-open > .menu-section-body {
+  display: block;
+}
+
+/* Title screen: the Controls and Settings buttons sit side by side, and
+   whichever is open shows full width underneath them. ("display: contents"
+   lets each section's button and body be placed separately.) */
+#overlay:not(.is-paused) .menu-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+#overlay:not(.is-paused) .menu-sections .menu-section {
+  display: contents;
+}
+#overlay:not(.is-paused) .menu-sections .menu-section-head {
+  flex: 1;
+  border: 1px solid var(--menu-section-border);
+  background: var(--menu-section-bg);
+}
+#overlay:not(.is-paused) .menu-sections .menu-section.is-open > .menu-section-head {
+  background: var(--menu-section-hover);
+}
+#overlay:not(.is-paused) .menu-sections .menu-section-body {
+  order: 2;
+  flex-basis: 100%;
+  padding-top: 10px;
+  border: 1px solid var(--menu-section-border);
+  border-radius: 8px;
+  background: var(--menu-section-bg);
+}
+
+/* Title screen: the story is the ship's log, plain text (not a box).
+   It steps aside while Controls or Settings is open, so nothing gets cut off. */
+#overlay:not(.is-paused) .menu-story {
+  margin: 0;
+  background: none;
+  border: 0;
+}
+#overlay:not(.is-paused) .menu-story > .menu-section-head {
+  display: none;
+}
+#overlay:not(.is-paused) .menu-story > .menu-section-body {
+  display: block;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1.55;
+}
+#overlay:not(.is-paused).has-open .menu-story {
+  display: none;
+}
+
+/* ---- The story text ---- */
+.menu-story p {
+  margin: 0 0 10px;
+  opacity: 0.92;
+}
+.menu-story p.menu-tagline {
+  margin: 0;
+  font-weight: 700;
+  color: var(--menu-title-top);
+  opacity: 1;
+}
+
+/* ---- Controls ---- */
+.ctl-row {
+  display: flex;
+  gap: 12px;
+  padding: 4px 0;
+}
+.ctl-group {
+  flex: none;
+  width: 52px;
+  font-weight: 700;
+  color: var(--menu-accent);
+}
+.ctl-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+#overlay kbd {
+  padding: 1px 6px;
+  font: 600 12px ui-monospace, monospace;
+  color: var(--menu-key-text);
+  border: 1px solid var(--menu-key-border);
+  border-radius: 4px;
+}
+.menu-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+/* ---- Settings: Graphics, Robot voice, the two resets ---- */
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+}
+.set-label {
+  flex: none;
+  width: 92px;
+}
+.set-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#graphics button,
+#overlay #kevin-voice,
+#reset,
+#reset-all {
+  margin: 0;
+  padding: 5px 11px;
+  font: 13px system-ui, sans-serif;
+  color: var(--text);
+  background: var(--choice-bg);
+  border: 1px solid var(--button-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+#graphics button:hover,
+#overlay #kevin-voice:hover {
+  background: var(--choice-bg-hover);
+}
+#graphics button.selected,
+#overlay #kevin-voice.selected {
+  background: var(--choice-selected-bg);
+  color: var(--choice-selected-text);
+}
+#reset,
+#reset-all {
+  background: var(--button-bg);
+}
+#reset:hover,
+#reset-all:hover {
+  background: var(--button-bg-hover);
+}
+
+/* ---- Tidy the screen while a menu shows ---- */
+/* Title screen or pause menu: no crosshair, FPS box or Kevin's labels on top. */
+html.menu-showing #crosshair,
+html.menu-showing #fps,
+html.menu-showing #kevin-tag,
+html.menu-showing #kevin-bubble,
+html.menu-showing #kevin-caption,
+html.menu-showing #ship-hint {
+  visibility: hidden;
+}
+/* Title screen only: just the world and the black hole. */
+html.on-title #hotbar,
+html.on-title #time-readout,
+html.on-title #creative-badge {
+  visibility: hidden;
+}

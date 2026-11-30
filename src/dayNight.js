@@ -36,6 +36,10 @@ export class DayNight {
     this.hour = START_HOUR;
     this.fast = false;
     this.clock = null; // a function giving the hour, to follow instead of running our own (see followClock)
+    // Show the sky at this hour instead of the real one (e.g. night on the
+    // title screen, titleScreen.js), or null for the real time. Only changes
+    // how the sky and light LOOK: the clock (this.hour) keeps going as normal.
+    this.showHour = null;
 
     // Theme keyframes, with colours turned into Three.js colours once up front.
     this.keyframes = THEME.skyKeyframes
@@ -105,12 +109,18 @@ export class DayNight {
     this.moveSkyObjects();
   }
 
+  // The hour the sky is drawn at: the real one, unless showHour says otherwise.
+  skyHour() {
+    return this.showHour ?? this.hour;
+  }
+
   // ---- Colours: blend between the keyframes either side of the current hour ----
   blendKeyframes() {
+    const hour = this.skyHour();
     const frames = this.keyframes;
     let i = frames.length - 1;
     for (let k = 0; k < frames.length; k++) {
-      if (frames[k].hour <= this.hour) i = k;
+      if (frames[k].hour <= hour) i = k;
     }
     const a = frames[i];
     const b = frames[(i + 1) % frames.length];
@@ -118,7 +128,7 @@ export class DayNight {
     // Handle wrapping past midnight (e.g. from 22:00 to 4:00).
     let start = a.hour;
     let end = b.hour;
-    let now = this.hour;
+    let now = hour;
     if (end <= start) end += 24;
     if (now < start) now += 24;
     const t = smooth((now - start) / (end - start));
@@ -141,14 +151,15 @@ export class DayNight {
 
   // ---- Where the suns, black hole and stars are ----
   moveSkyObjects() {
+    const hour = this.skyHour();
     // Angle around the sky: 0 = rising in the east, half a turn = setting in the west.
     // Daytime (6:00-20:00) is the top half of the circle, night the bottom half.
     let angle;
-    if (this.hour >= SUNRISE_HOUR && this.hour < SUNSET_HOUR) {
-      angle = ((this.hour - SUNRISE_HOUR) / (SUNSET_HOUR - SUNRISE_HOUR)) * Math.PI;
+    if (hour >= SUNRISE_HOUR && hour < SUNSET_HOUR) {
+      angle = ((hour - SUNRISE_HOUR) / (SUNSET_HOUR - SUNRISE_HOUR)) * Math.PI;
     } else {
       const nightHours = 24 - (SUNSET_HOUR - SUNRISE_HOUR);
-      const sinceSunset = (this.hour - SUNSET_HOUR + 24) % 24;
+      const sinceSunset = (hour - SUNSET_HOUR + 24) % 24;
       angle = Math.PI + (sinceSunset / nightHours) * Math.PI;
     }
     const cam = this.camera.position;
@@ -186,7 +197,7 @@ export class DayNight {
 
     // The dome follows you; the stars turn slowly around the black hole.
     this.dome.position.copy(cam);
-    dome.starTurn.value = (this.hour / 24) * Math.PI * 2 * STAR_TURN_SPEED;
+    dome.starTurn.value = (hour / 24) * Math.PI * 2 * STAR_TURN_SPEED;
   }
 
   // e.g. "14:30" or "14:30 (x20)"

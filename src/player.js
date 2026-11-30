@@ -62,8 +62,13 @@ export class Player {
   // ---- Input ----
 
   setupControls() {
-    // Clicking the overlay captures the mouse (pointer lock).
-    this.overlay.addEventListener('click', () => {
+    // Only the Play / Resume button captures the mouse (pointer lock) and
+    // starts the game. Clicks anywhere else on the title screen or pause
+    // menu (the sky, the story, the sections) do nothing here.
+    this.overlay.addEventListener('click', (e) => {
+      const play = e.target.closest('[data-play]');
+      if (!play) return;
+      play.blur(); // otherwise pressing Space later would click it again
       this.capture();
     });
 
@@ -79,7 +84,7 @@ export class Player {
         this.savedLook = null; // done: a later normal pause shouldn't snap back to it
       }
     });
-    // If the browser refuses to capture the mouse, show "Click to play" again.
+    // If the browser refuses to capture the mouse, show the menu again.
     document.addEventListener('pointerlockerror', () => this.updateOverlay());
 
     document.addEventListener('mousemove', (e) => {
@@ -109,9 +114,12 @@ export class Player {
     this.domElement.requestPointerLock()?.catch?.(() => this.updateOverlay());
   }
 
-  // The "Click to play" screen shows when the mouse is free and no menu is open.
+  // The title screen / pause menu shows when the mouse is free and no other
+  // menu is open. ("menu-showing" tidies the screen behind it: titleScreen.css.)
   updateOverlay() {
-    this.overlay.style.display = this.locked || this.menuOpen ? 'none' : 'flex';
+    const showing = !this.locked && !this.menuOpen;
+    this.overlay.style.display = showing ? 'flex' : 'none';
+    document.documentElement.classList.toggle('menu-showing', showing);
   }
 
   // A menu (like the inventory) is opening: free the mouse, but don't pause.

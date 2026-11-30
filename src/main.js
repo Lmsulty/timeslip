@@ -31,6 +31,7 @@ import { KevinChat } from './kevinChat.js';
 import { KevinBuilder } from './kevinBuild.js';
 import { KevinOrders } from './kevinOrders.js';
 import { KevinGhost } from './kevinGhost.js';
+import { TitleScreen } from './titleScreen.js';
 
 // Interface colours (CSS variables) from theme.js, before anything is shown.
 applyUiTheme();
@@ -192,6 +193,18 @@ graphics.attach({
   notice: document.getElementById('notice'),
 });
 
+// ---- Title screen (first load) and pause menu (Esc), see titleScreen.js ----
+// On the title screen the camera looks up at the black hole, from a spot
+// near the rocket.
+const titleScreen = new TitleScreen({
+  overlay: document.getElementById('overlay'), player, camera,
+  terrain: world.terrain, from: shipSite.door,
+  holeDirection: dayNight.dome.material.uniforms.holeDirection.value,
+  dayNight, // night sky behind the title screen (just the look: the clocks keep going)
+  graphics, // full quality behind the title screen, your own setting after Play
+});
+player.updateOverlay(); // tidies the screen behind the title screen from the start
+
 // ---- Takeoff and landing cutscenes (cutscene.js) ----
 const cutscene = new Cutscene({
   scene, camera, player, kevin, talk: kevinTalk, ship, world, dayNight,
@@ -205,7 +218,11 @@ const cutscene = new Cutscene({
 // Arrived by ship? Then the rocket comes in to land first. (Back home by
 // ship, Kevin says how much home aged as the door opens. Back home any
 // other way, e.g. the debug P key: the trip just quietly ends.)
-if (takeArrival()) cutscene.landing();
+// Arriving by rocket also skips the title screen: it's the pause menu from then on.
+if (takeArrival()) {
+  titleScreen.skip();
+  cutscene.landing();
+}
 else if (THEME.planet === 'home') timeSlip.endTrip();
 
 // ---- Boarding the ship: near its ramp, press R to pick a planet (shipPicker.js) ----
@@ -220,7 +237,7 @@ setupDebugPlanetKey(() => !!cutscene.active);
 // Only this planet's builds. Your inventory, the clocks, Kevin's name and
 // the other planets all stay as they are.
 document.getElementById('reset').addEventListener('click', (e) => {
-  e.stopPropagation(); // don't also count as "click to play"
+  e.stopPropagation(); // don't also start the game
   if (!confirm(`Reset ${PLANET.name}?\n\nEverything you've built or broken on this planet will be lost. ` +
     'Your inventory and your other planets are kept.')) return;
   editStore.clear();
@@ -250,7 +267,7 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Everything's set up: "Click to play" (or the landing) can show now (see index.html).
+// Everything's set up: the title screen (or the landing) can show now (see index.html).
 document.documentElement.classList.add('game-ready');
 
 // ---- Game loop: runs about 60 times per second ----
@@ -263,6 +280,7 @@ function loop(now) {
 
   world.update(player.position.x, player.position.z); // load/unload chunks, a few ms at most
   if (!cutscene.active) player.update(dt); // during a cutscene the camera is the cutscene's
+  titleScreen.update(); // on the title screen, the camera looks at the black hole instead
   mobs.update(dt);     // after the player moves, so they react to where you are now
   kevin.update(dt);    // same for Kevin
   ship.update(dt);     // blinks the light on its nose

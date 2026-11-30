@@ -746,14 +746,30 @@ export const THEME = {
   ui: {
     '--page-bg': '#9fc0d0',                      // behind everything while the game loads
     '--text': '#ffffff',
-    '--overlay-bg': 'rgba(0, 0, 0, 0.5)',        // dims the screen when paused
+    // Title screen and pause menu (titleScreen.css): the ship's computer, in Kevin's screen green
+    '--menu-shade': 'rgba(4, 10, 14, 0.88)',      // dark fade behind the menu, on the left...
+    '--menu-shade-mid': 'rgba(4, 10, 14, 0.72)',  // ...fading out across the middle of the screen
+    '--menu-shade-paused': 'rgba(4, 10, 14, 0.35)', // extra dimming over the game when paused
+    '--menu-text': '#d9f5ec',                     // story and controls text
+    '--menu-accent': '#8affd0',                   // "SHIP'S LOG", section names, the line under the title
+    '--menu-title-top': '#ffffff',                // the big title fades from this colour...
+    '--menu-title-bottom': '#9fe9ff',             // ...to this one
+    '--menu-play-bg': '#8affd0',                  // the Play / Resume button
+    '--menu-play-hover': '#b4ffe2',
+    '--menu-play-text': '#04140e',
+    '--menu-play-glow': 'rgba(138, 255, 208, 0.4)',
+    '--menu-section-bg': 'rgba(255, 255, 255, 0.03)',     // Controls / Settings / Story boxes
+    '--menu-section-hover': 'rgba(138, 255, 208, 0.08)',
+    '--menu-section-border': 'rgba(138, 255, 208, 0.3)',
+    '--menu-key-border': 'rgba(138, 255, 208, 0.5)',      // the little key boxes (WASD, Esc...)
+    '--menu-key-text': '#ffffff',
     '--panel-bg': 'rgba(0, 0, 0, 0.5)',          // FPS box and "Saved" message
     '--crosshair': '#ffffff',
     '--crosshair-shadow': '#000000',
     '--button-bg': 'rgba(160, 40, 40, 0.85)',    // the two reset buttons
     '--button-bg-hover': 'rgba(190, 50, 50, 0.95)',
     '--button-border': 'rgba(255, 255, 255, 0.4)',
-    '--choice-bg': 'rgba(255, 255, 255, 0.1)',          // Graphics buttons on the pause screen
+    '--choice-bg': 'rgba(255, 255, 255, 0.1)',          // Graphics and Robot voice buttons (Settings)
     '--choice-bg-hover': 'rgba(255, 255, 255, 0.22)',
     '--choice-selected-bg': 'rgba(255, 255, 255, 0.85)', // the one that's switched on
     '--choice-selected-text': '#1a1a1a',

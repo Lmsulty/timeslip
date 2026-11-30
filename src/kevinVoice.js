@@ -5,7 +5,7 @@
 // proper little robot. If the browser has no voices at all he stays silent
 // (you still get his speech bubble, captions and moving mouth).
 //
-// Mute: press M, or use the "Robot voice" button on the pause screen. The
+// Mute: press M, or use the "Robot voice" button in Settings (title screen / pause menu). The
 // choice is saved in the browser. When muted he still "talks" on screen.
 //
 // Only one line at a time: speak() always stops the previous line first.
@@ -110,7 +110,7 @@ export class KevinVoice {
       this.showMessage(`Robot voice: ${this.muted ? 'off' : 'on'} (M)`);
     });
     button.addEventListener('click', (e) => {
-      e.stopPropagation(); // don't also count as "click to play"
+      e.stopPropagation(); // don't also start the game
       this.setMuted(!this.muted);
     });
     this.updateButton();
@@ -163,7 +163,7 @@ export class KevinVoice {
   }
 
   updateButton() {
-    this.button.textContent = `Robot voice: ${this.muted ? 'Off' : 'On'} (M)`;
+    this.button.textContent = `${this.muted ? 'Off' : 'On'} (press M)`; // next to "Robot voice" in Settings
     this.button.classList.toggle('selected', !this.muted);
   }
 

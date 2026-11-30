@@ -279,7 +279,7 @@ export class Cutscene {
     this.touched = false;
     this.player.openMenu();      // frees the mouse: you can't move or open menus...
     this.player.locked = false;  // (counts as not playing straight away, before the browser confirms)
-    this.player.updateOverlay(); // ...and no "Click to play" screen over the cutscene
+    this.player.updateOverlay(); // ...and no title screen or pause menu over the cutscene
     this.cameraSpot = this.findCameraSpot();
     this.skipHint.classList.add('is-shown');
     document.body.classList.add('in-cutscene'); // hides the crosshair, hotbar and hints (shipPicker.css)

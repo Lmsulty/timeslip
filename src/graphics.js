@@ -53,7 +53,7 @@ export class GraphicsSettings {
     fps.onReading = (slowestMs, seconds) => this.onReading(slowestMs, seconds);
     fps.graphicsText = () => this.label();
 
-    // Pause screen buttons. Clicks here must not also count as "click to play".
+    // Graphics buttons in Settings (title screen / pause menu). Clicks here must not also start the game.
     this.buttons = [...buttons.querySelectorAll('button[data-choice]')];
     buttons.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -71,19 +71,36 @@ export class GraphicsSettings {
   // ---- Applying a level ----
 
   apply({ sky = true } = {}) {
-    const level = this.level;
+    const look = this.lookLevel(); // the picked level, or High behind the title screen
     this.applyPixelRatio();
-    this.world.setDrawRadius(level.drawRadius, level.chunkBudgetMs);
-    this.scene.fog.near = level.haze[0];
-    this.scene.fog.far = level.haze[1];
-    this.mobs.setGraphics(level);
-    if (sky) this.dayNight.setSkyDetail(level);
+    this.world.setDrawRadius(look.drawRadius, look.chunkBudgetMs);
+    this.scene.fog.near = look.haze[0];
+    this.scene.fog.far = look.haze[1];
+    this.mobs.setGraphics(this.level); // creatures: always the picked level
+    if (sky) this.dayNight.setSkyDetail(look);
   }
 
   // Sharp screens have more pixels per screen pixel (devicePixelRatio, 2 on
   // a Retina Mac). Draw at most `pixelRatio` of them.
   applyPixelRatio() {
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.level.pixelRatio));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.lookLevel().pixelRatio));
+  }
+
+  // ---- Full quality for the title screen ----
+  // The game is frozen behind the title screen, so speed doesn't matter
+  // there: on = draw it like High (full sharpness, full sky detail, and the
+  // long view distance and haze, so the hills show) whatever level is
+  // picked. off = back to the picked level. Picking a level while it's on
+  // still saves it: it takes effect after Play.
+  setFullQuality(on) {
+    if (on === !!this.fullQuality) return;
+    this.fullQuality = on;
+    this.apply();
+  }
+
+  // The level the picture is drawn at right now.
+  lookLevel() {
+    return this.fullQuality ? THEME.graphics.levels.high : this.level;
   }
 
   // ---- The player picks a level on the pause screen ----

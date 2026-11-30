@@ -118,6 +118,9 @@ export function makeSkyDome(detail) {
       holeGlow: { value: new THREE.Color(BH.glow) },
       dayDarkColor: { value: new THREE.Color(BH.dayDarkColor) },
       swirlTilt: { value: THREE.MathUtils.degToRad(BH.tilt) },
+      // 0 = the faint ring of bent starlight is sparkly and beaded (the game);
+      // 1 = one clean, unbroken line (the title screen, titleScreen.js).
+      cleanRing: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDirection;
@@ -167,6 +170,7 @@ function skyFragmentShader(detail) {
       uniform vec3 galaxyColor;
       uniform vec3 galaxyNormal;
       uniform float starsVisible;
+      uniform float cleanRing;
       uniform float starTurn;
       uniform vec3 holeDirection;
       uniform vec3 holeRight;
@@ -415,7 +419,10 @@ function skyFragmentShader(detail) {
           if (starsVisible > 0.0 && abs(r - einstein) < 0.3) {
             float around = atan(q.y, q.x);
             float beads = smoothstep(0.55, 0.85, noise(vec3(cos(around) * 9.0, sin(around) * 9.0, 0.0)));
-            color += starColor * (0.05 + 0.45 * beads) * exp(-pow((r - einstein) / 0.06, 2.0))
+            // cleanRing: the same ring as one even, thinner line instead of beads.
+            float brightness = mix(0.05 + 0.45 * beads, 0.32, cleanRing);
+            float width = mix(0.06, 0.035, cleanRing);
+            color += starColor * brightness * exp(-pow((r - einstein) / width, 2.0))
                    * starsVisible * (1.0 - clamp(gas * 1.6, 0.0, 1.0));
           }
         }

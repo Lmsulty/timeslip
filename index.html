@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Untitled Voxel Game</title>
+    <title>Timeslip</title>
     <script>
       // Runs before anything else loads. Arriving by ship (cutscene.js)? Then
       // the page starts completely black, so there's no flash between the
@@ -16,7 +16,7 @@
     </script>
     <style>
       /* ---- Before the game is ready (main.js adds "game-ready") ---- */
-      /* Nothing half-loaded shows: no "Click to play", no unstyled text. */
+      /* Nothing half-loaded shows: no title screen, no unstyled text. */
       html:not(.game-ready) #overlay,
       #cutscene-skip,
       #step-out {
@@ -51,28 +51,6 @@
       }
       canvas {
         display: block;
-      }
-      #overlay {
-        position: fixed;
-        inset: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 12px;
-        background: var(--overlay-bg);
-        color: var(--text);
-        font-family: system-ui, sans-serif;
-        cursor: pointer;
-        user-select: none;
-      }
-      #overlay h1 {
-        margin: 0;
-        font-size: 32px;
-      }
-      #overlay p {
-        margin: 0;
-        opacity: 0.85;
       }
       #crosshair {
         position: fixed;
@@ -130,71 +108,6 @@
       #creative-badge.show {
         display: block;
       }
-      /* The controls list: a short label on the left, the keys on the right */
-      #controls {
-        display: grid;
-        grid-template-columns: auto auto;
-        gap: 6px 14px;
-        margin: 4px 0 0;
-        font-size: 15px;
-      }
-      #controls dt {
-        font-weight: bold;
-        text-align: right;
-      }
-      #controls dd {
-        margin: 0;
-        opacity: 0.85;
-      }
-      #overlay p.controls-note {
-        font-size: 13px;
-        opacity: 0.65;
-      }
-      /* The two reset buttons, side by side */
-      #resets {
-        display: flex;
-        gap: 10px;
-        margin-top: 12px;
-      }
-      #reset,
-      #reset-all {
-        padding: 8px 16px;
-        font: 14px system-ui, sans-serif;
-        color: var(--text);
-        background: var(--button-bg);
-        border: 1px solid var(--button-border);
-        border-radius: 6px;
-        cursor: pointer;
-      }
-      #reset:hover,
-      #reset-all:hover {
-        background: var(--button-bg-hover);
-      }
-      /* Graphics: Auto / Low / Medium / High */
-      #graphics {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        margin-top: 8px;
-        font: 14px system-ui, sans-serif;
-        cursor: default;
-      }
-      #graphics button {
-        padding: 6px 12px;
-        font: 14px system-ui, sans-serif;
-        color: var(--text);
-        background: var(--choice-bg);
-        border: 1px solid var(--button-border);
-        border-radius: 6px;
-        cursor: pointer;
-      }
-      #graphics button:hover {
-        background: var(--choice-bg-hover);
-      }
-      #graphics button.selected {
-        background: var(--choice-selected-bg);
-        color: var(--choice-selected-text);
-      }
       /* Small message, e.g. "Graphics lowered for smoother play" */
       #notice {
         position: fixed;
@@ -236,32 +149,75 @@
     <div id="step-out"><span>Click to step out</span></div>
     <div id="kevin-rename"></div>
     <div id="kevin-chat"></div>
+    <!-- The title screen (first load) and the pause menu (Esc). They're the
+         same box: titleScreen.js switches between them, titleScreen.css styles them. -->
     <div id="overlay">
-      <h1>Click to play</h1>
-      <dl id="controls">
-        <dt>Move</dt>
-        <dd>WASD walk · Mouse look · Space jump · Esc pause</dd>
-        <dt>Build</dt>
-        <dd>Left click break · Right click place · 1–9 or scroll pick a block</dd>
-        <dt>Items</dt>
-        <dd>E or Tab inventory &amp; crafting · C creative mode</dd>
-        <dt>Robot</dt>
-        <dd>Enter chat · N rename (look at him) · M mute</dd>
-        <dt>Travel</dt>
-        <dd>R board the rocket (near its ramp) · T speed up time</dd>
-      </dl>
-      <p class="controls-note">Everything saves automatically.</p>
-      <div id="graphics">
-        <span>Graphics:</span>
-        <button type="button" data-choice="auto">Auto</button>
-        <button type="button" data-choice="low">Low</button>
-        <button type="button" data-choice="medium">Medium</button>
-        <button type="button" data-choice="high">High</button>
-      </div>
-      <button id="kevin-voice" type="button"></button>
-      <div id="resets">
-        <button id="reset" type="button">Reset this planet</button>
-        <button id="reset-all" type="button">Reset everything</button>
+      <div class="menu-panel">
+        <div class="menu-kicker home-only">SHIP'S LOG · DAY 1</div>
+        <div class="menu-kicker pause-only">TIMESLIP</div>
+        <h1 class="menu-title home-only">TIMESLIP</h1>
+        <h1 class="menu-title menu-title-small pause-only">Paused</h1>
+        <div class="menu-rule"></div>
+
+        <!-- The story: the ship's log on the title screen, "Story so far" when paused -->
+        <section class="menu-section menu-story" data-section="story">
+          <button type="button" class="menu-section-head">STORY SO FAR</button>
+          <div class="menu-section-body">
+            <p>Far past the wormhole, a long way from Earth, your ship set down on a green, grassy planet circling a giant black hole. This planet is home now.</p>
+            <p>You're not alone. Kevin, the ship's maintenance robot, came along too. He's polite, British, and has opinions about everything you build.</p>
+            <p>Three more planets orbit the black hole, each one closer to it than home. Close to a black hole, gravity is so strong that time itself slows down. An hour on the water world costs sixty hours back home. Every trip brings back new blocks and new discoveries, but you pay for them in time you'll never get back.</p>
+            <p class="menu-tagline">Build a home. Explore the planets. Mind the clock.</p>
+          </div>
+        </section>
+
+        <button type="button" class="menu-play" data-play>
+          <span class="home-only">▶&nbsp; PLAY</span><span class="pause-only">▶&nbsp; RESUME</span>
+        </button>
+
+        <div class="menu-sections">
+          <section class="menu-section" data-section="controls">
+            <button type="button" class="menu-section-head">CONTROLS</button>
+            <div class="menu-section-body">
+              <div class="ctl-row"><span class="ctl-group">Move</span><span class="ctl-keys">
+                <span><kbd>WASD</kbd> walk</span><span><kbd>Mouse</kbd> look</span><span><kbd>Space</kbd> jump</span><span><kbd>Esc</kbd> pause</span></span></div>
+              <div class="ctl-row"><span class="ctl-group">Build</span><span class="ctl-keys">
+                <span><kbd>Left click</kbd> break</span><span><kbd>Right click</kbd> place</span><span><kbd>1–9</kbd> or <kbd>scroll</kbd> pick a block</span></span></div>
+              <div class="ctl-row"><span class="ctl-group">Items</span><span class="ctl-keys">
+                <span><kbd>E</kbd> or <kbd>Tab</kbd> inventory &amp; crafting</span><span><kbd>C</kbd> creative mode</span></span></div>
+              <div class="ctl-row"><span class="ctl-group">Kevin</span><span class="ctl-keys">
+                <span><kbd>Enter</kbd> chat</span><span><kbd>N</kbd> rename (look at him)</span><span><kbd>M</kbd> mute</span></span></div>
+              <div class="ctl-row"><span class="ctl-group">Travel</span><span class="ctl-keys">
+                <span><kbd>R</kbd> board the rocket (at its ramp)</span><span><kbd>T</kbd> speed up time</span></span></div>
+              <p class="menu-note">Everything saves automatically.</p>
+            </div>
+          </section>
+
+          <section class="menu-section" data-section="settings">
+            <button type="button" class="menu-section-head">SETTINGS</button>
+            <div class="menu-section-body">
+              <div class="set-row">
+                <span class="set-label">Graphics</span>
+                <span id="graphics" class="set-choices">
+                  <button type="button" data-choice="auto">Auto</button>
+                  <button type="button" data-choice="low">Low</button>
+                  <button type="button" data-choice="medium">Medium</button>
+                  <button type="button" data-choice="high">High</button>
+                </span>
+              </div>
+              <div class="set-row">
+                <span class="set-label">Robot voice</span>
+                <span class="set-choices"><button id="kevin-voice" type="button"></button></span>
+              </div>
+              <div class="set-row">
+                <span class="set-label">Start over</span>
+                <span class="set-choices">
+                  <button id="reset" type="button">Reset this planet</button>
+                  <button id="reset-all" type="button">Reset everything</button>
+                </span>
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
     <script type="module" src="/src/main.js"></script>
