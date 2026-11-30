@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLOCK, isBreakableId, isEmptyId, dropId } from './blocks.js';
+import { BLOCK, isBreakableId, isEmptyId, isThinId, dropId, vinesTowards } from './blocks.js';
 import { isPlaceableId, displayName } from './items.js';
 import { THEME } from './theme.js';
 import { bendMaterial, unbendPoint } from './curve.js';
@@ -11,6 +11,8 @@ import { bendMaterial, unbendPoint } from './curve.js';
 // Broken blocks go into the inventory; placing a block uses one up.
 // Defeated creatures' drops go straight into the inventory too.
 // Items (items.js) can be held, but right click doesn't place them.
+// At home, right click on a Time anchor collects what it gathered instead
+// (timeAnchor.js), and aiming at one shows how much is waiting.
 
 const REACH = 5; // how far away (in blocks) you can break/place
 
@@ -26,6 +28,8 @@ export class Interaction {
     this.mobs = mobs;
     this.kevin = kevin; // the robot companion (kevin.js): can be hit, but never defeated
     this.lookingAtKevin = false; // is Kevin under the crosshair? (for renaming him with N)
+    this.anchors = null;   // the Time anchors (timeAnchor.js), at home only: set by main.js
+    this.hintAnchor = null; // the anchor whose hint is showing ("x,y,z"), so it shows once per look
     this.world = world;
     this.player = player;
     this.hotbar = hotbar;
@@ -74,6 +78,11 @@ export class Interaction {
     if (!hit) return;
     const blockId = this.world.getBlock(hit.x, hit.y, hit.z);
     if (!isBreakableId(blockId)) return; // e.g. the core rock floor
+    // Breaking a Time anchor at home: you get what it gathered too.
+    if (this.anchors?.has(hit.x, hit.y, hit.z)) {
+      const message = this.anchors.collect(hit.x, hit.y, hit.z, this.inventory);
+      if (message && !message.startsWith('Time anchor')) this.hotbar.showText(message);
+    }
     // The hole is empty air, or water if you dug next to the sea.
     if (!this.world.setBlock(hit.x, hit.y, hit.z, this.world.emptyAt(hit.x, hit.y, hit.z))) return; // chunk not loaded
     // Collect it. If the inventory is full, the block is simply lost.
@@ -98,19 +107,50 @@ export class Interaction {
   }
 
   placeBlock() {
+    const hit = this.raycast();
+    if (!hit) return;
+    // A Time anchor at home: collect what it gathered (instead of placing).
+    if (this.anchors?.has(hit.x, hit.y, hit.z)) {
+      this.hotbar.showText(this.anchors.collect(hit.x, hit.y, hit.z, this.inventory));
+      return;
+    }
     const blockId = this.hotbar.selectedBlock;
     if (blockId === null) return;         // empty hotbar slot: nothing to place
     if (!isPlaceableId(blockId)) return;  // an item, like fleece: can't be placed
-    const hit = this.raycast();
-    if (!hit) return;
+    if (isThinId(blockId)) {
+      this.placeThin(blockId, hit);
+      return;
+    }
     // The new block goes in the space touching the face we're aiming at.
-    const x = hit.x + hit.nx;
-    const y = hit.y + hit.ny;
-    const z = hit.z + hit.nz;
+    // Aiming at vines or moss: it replaces them instead.
+    const thin = isThinId(this.world.getBlock(hit.x, hit.y, hit.z));
+    const x = thin ? hit.x : hit.x + hit.nx;
+    const y = thin ? hit.y : hit.y + hit.ny;
+    const z = thin ? hit.z : hit.z + hit.nz;
     if (!isEmptyId(this.world.getBlock(x, y, z))) return; // air or water only
     if (this.player.overlapsBlock(x, y, z)) return; // don't trap yourself
     // Only use one up if the block really went in (and never in creative mode).
     if (this.world.setBlock(x, y, z, blockId) && !this.inventory.creative) {
+      this.inventory.removeFromSlot(this.hotbar.selected, 1);
+    }
+  }
+
+  // Vines and moss go flat onto the face you're aiming at: vines on the side
+  // of a block (turned to face the right way), moss on top of one. Anything
+  // else (vines on a top, moss on a side, either on vines) just doesn't place.
+  placeThin(blockId, hit) {
+    if (isThinId(this.world.getBlock(hit.x, hit.y, hit.z))) return; // needs a real block to hold on to
+    const { nx, ny, nz } = hit;
+    let id = null;
+    if (blockId === BLOCK.MOSS && ny === 1) id = BLOCK.MOSS;
+    if (blockId !== BLOCK.MOSS && ny === 0) id = vinesTowards(-nx, -nz); // clinging to the block behind
+    if (id == null) return;
+    const x = hit.x + nx;
+    const y = hit.y + ny;
+    const z = hit.z + nz;
+    if (!isEmptyId(this.world.getBlock(x, y, z))) return;
+    // (No "don't trap yourself" check: you walk through vines and moss.)
+    if (this.world.setBlock(x, y, z, id) && !this.inventory.creative) {
       this.inventory.removeFromSlot(this.hotbar.selected, 1);
     }
   }
@@ -122,6 +162,7 @@ export class Interaction {
     // No outline on the spaceship's invisible hull: you'd see a block-shaped box on the ship.
     this.outline.visible = !!hit && this.world.getBlock(hit.x, hit.y, hit.z) !== BLOCK.SHIP_HULL;
     if (hit) this.outline.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
+    this.updateAnchorHint(hit);
 
     if (this.kevin) {
       // How far along the line of sight Kevin is (null = not in it).
@@ -130,6 +171,14 @@ export class Interaction {
       this.lookingAtKevin = kevinT !== null && (!hit || kevinT < hit.t);
       this.kevin.setAim(hit ? { x: hit.x, y: hit.y, z: hit.z, blocking: this.lookingAtKevin } : null);
     }
+  }
+
+  // Aiming at a Time anchor (at home): say how much is waiting, once per look.
+  updateAnchorHint(hit) {
+    const onAnchor = hit && this.anchors?.has(hit.x, hit.y, hit.z);
+    const key = onAnchor ? `${hit.x},${hit.y},${hit.z}` : null;
+    if (key && key !== this.hintAnchor) this.hotbar.showText(this.anchors.hint(hit.x, hit.y, hit.z));
+    this.hintAnchor = key;
   }
 
   // How far along the line of sight Kevin is (up to `maxT` blocks), or null
@@ -162,7 +211,7 @@ export class Interaction {
     for (let t = RAY_STEP; t <= reach; t += RAY_STEP) {
       const cell = this.cellAt(origin, dir, t);
       if (cell.x === air.x && cell.y === air.y && cell.z === air.z) continue;
-      if (!this.world.isSolid(cell.x, cell.y, cell.z)) {
+      if (!this.world.isTargetable(cell.x, cell.y, cell.z)) {
         air = cell;
         airT = t;
         continue;
@@ -175,7 +224,7 @@ export class Interaction {
       for (let i = 0; i < REFINE_STEPS; i++) {
         const mid = (lo + hi) / 2;
         const c = this.cellAt(origin, dir, mid);
-        if (this.world.isSolid(c.x, c.y, c.z)) { solid = c; hi = mid; }
+        if (this.world.isTargetable(c.x, c.y, c.z)) { solid = c; hi = mid; }
         else { air = c; lo = mid; }
       }
       return { ...solid, ...faceBetween(air, solid), t: hi }; // t = how far away it is

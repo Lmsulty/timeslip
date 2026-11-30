@@ -99,7 +99,7 @@ export class InventoryScreen {
     this.craftingPanel = new CraftingPanel(this.root.querySelector('.recipe-list'), this.inventory);
     const palette = this.root.querySelector('.inv-palette');
     const paletteIds = [
-      ...BLOCK_TYPES.filter((type) => type.textures && isBreakableId(type.id)).map((type) => type.id),
+      ...BLOCK_TYPES.filter((type) => type.textures && isBreakableId(type.id) && !type.hidden).map((type) => type.id),
       ...ITEM_TYPES.map((item) => item.id),
     ];
     for (const id of paletteIds) {

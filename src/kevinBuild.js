@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLOCK, isBreakableId, isEmptyId, dropId } from './blocks.js';
+import { BLOCK, isBreakableId, isEmptyId, isThinId, dropId } from './blocks.js';
 import { isPlaceableId, displayName } from './items.js';
 import { THEME } from './theme.js';
 import { bendMaterial } from './curve.js';
@@ -133,15 +133,16 @@ export class KevinBuilder {
   // ---- 1 and 2: plan it, and check it can be done ----
 
   // The block he builds with (see the top of this file), or null if you have none.
+  // Never vines or moss: you can't build walls out of those.
   chooseBlock() {
     const inv = this.inventory;
     const held = inv.selectedStack?.block;
-    if (held != null && isPlaceableId(held) && held !== BLOCK.CORE) return held;
+    if (held != null && isPlaceableId(held) && held !== BLOCK.CORE && !isThinId(held)) return held;
     if (inv.creative) return BLOCK.PLANKS;
     let best = null;
     for (let i = 0; i < inv.slots.length; i++) {
       const id = inv.get(i)?.block;
-      if (id == null || !isPlaceableId(id) || id === BLOCK.CORE || id === BLOCK.GLOW_LAMP) continue;
+      if (id == null || !isPlaceableId(id) || id === BLOCK.CORE || id === BLOCK.GLOW_LAMP || isThinId(id)) continue;
       if (best === null || inv.countOf(id) > inv.countOf(best)) best = id;
     }
     return best;

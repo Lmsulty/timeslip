@@ -176,6 +176,23 @@ const LINES = {
     'A Time anchor. Proof you\'ve been everywhere and poked everything. I\'ll alert the museum.',
   ],
 
+  // Back home after a trip, once his landing line is done (kevinTalk.js homeNews):
+  // what happened at home meanwhile. {count} = items your Time anchors gathered.
+  homeAnchorNews: [
+    'Your Time anchor\'s been busy while we were out. {count} things waiting in it.',
+    'While we were gone, the anchor gathered {count} bits and pieces. Better staff than me, honestly.',
+    'Good news: the anchor kept working. {count} things in it, ready when you are.',
+  ],
+  homeWildNews: [
+    'The place has gone a bit wild. Vines on your walls, bushes where you dug. Nature doesn\'t do "away".',
+    'Something\'s grown over your builds while we were out. Don\'t look at me, I don\'t garden.',
+    'Home\'s gone a bit green round the edges. Nothing a few swipes won\'t fix.',
+  ],
+  homeBothNews: [
+    'Two bits of news. The anchor gathered {count} things, and nature had a go at everything it wasn\'t guarding.',
+    'The anchor\'s got {count} things waiting, but the rest of the place has gone a bit wild.',
+  ],
+
   // ---- Answers to what you type (the chat's offline brain) ----
 
   greeting: [

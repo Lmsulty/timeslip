@@ -34,6 +34,13 @@ export const BLOCK = {
   EMBER_LAMP: 22,
   FROST_GLASS: 23,
   TIME_ANCHOR: 24,
+  // Grow on their own at home while you're away (overgrowth.js):
+  MOSS: 25,     // a thin carpet on top of a block
+  VINES_E: 26,  // vines flat against the block to the east (+x) of them...
+  VINES_W: 27,  // ...to the west (-x)
+  VINES_S: 28,  // ...to the south (+z)
+  VINES_N: 29,  // ...to the north (-z)
+  BUSH: 30,     // a small round leafy bush on the ground
 };
 
 // Indexed by block id.
@@ -55,6 +62,14 @@ export const BLOCK = {
 //               THEME.glowLight. Needs emitsLight too. (missing = none)
 // - liquid:     you walk (wade) through it, and it fills holes you dig next to
 //               it below sea level. It can't be carried or placed. (missing = no)
+// - thin:       drawn as ONE flat panel pressed against the neighbour in
+//               `attach` (vines on a wall, moss on top of a block), not as a
+//               cube. You walk through it, but you can still aim at it and
+//               break it, and placing a block there simply replaces it. (missing = no)
+// - hidden:     left out of the creative palette (e.g. the other three ways
+//               vines can face: you carry one kind, and placing picks the way). (missing = no)
+// - attach:     the neighbour it grows on, as [dx, dy, dz]. If that block is
+//               ever removed, this one goes with it, so it never floats. (missing = none)
 // - textures:   which tile in the atlas (textures.js) each face uses: top, side, bottom.
 export const BLOCK_TYPES = [
   { id: BLOCK.AIR,   name: 'air',   solid: false, opaque: false, blocksLight: false },
@@ -193,6 +208,31 @@ export const BLOCK_TYPES = [
     emitsLight: true, light: 'timeAnchor',
     textures: { top: 'time_anchor', side: 'time_anchor', bottom: 'time_anchor' },
   },
+  // ---- Overgrowth: creeps over your builds at home while you're away (overgrowth.js) ----
+  // Vines and moss can be collected and placed too (interaction.js).
+  {
+    // A thin carpet of moss on top of a block.
+    id: BLOCK.MOSS, name: 'moss', solid: false, opaque: false, renderType: 'cutout', blocksLight: false,
+    thin: true, attach: [0, -1, 0],
+    textures: { top: 'moss', side: 'moss', bottom: 'moss' },
+  },
+  // Ivy flat against a wall, one for each way the wall can be. You only
+  // ever carry the first one (VINES_E): the others drop it, and placing it
+  // turns it the right way (vinesTowards).
+  ...[[BLOCK.VINES_E, [1, 0, 0]], [BLOCK.VINES_W, [-1, 0, 0]], [BLOCK.VINES_S, [0, 0, 1]], [BLOCK.VINES_N, [0, 0, -1]]]
+    .map(([id, attach]) => ({
+      id, name: 'vines', solid: false, opaque: false, renderType: 'cutout', blocksLight: false,
+      thin: true, attach,
+      ...(id === BLOCK.VINES_E ? {} : { drops: BLOCK.VINES_E, hidden: true }),
+      textures: { top: 'vines', side: 'vines', bottom: 'vines' },
+    })),
+  {
+    // A small round bush: lighter and yellower than tree leaves, with
+    // see-through corners so it looks rounded, and a few berries.
+    id: BLOCK.BUSH, name: 'bush', solid: true, opaque: false, renderType: 'cutout', blocksLight: false,
+    attach: [0, -1, 0], drops: BLOCK.LEAVES,
+    textures: { top: 'bush', side: 'bush', bottom: 'bush' },
+  },
 ];
 
 export function isSolidId(id) {
@@ -211,10 +251,27 @@ export function isBreakableId(id) {
   return BLOCK_TYPES[id]?.breakable ?? true;
 }
 
-// Can a block be put here? True for empty space: air, or water (building in
-// the sea pushes the water out of the way).
+// Can a block be put here? True for empty space: air, water (building in
+// the sea pushes the water out of the way), or thin vines and moss (the new
+// block simply replaces them).
 export function isEmptyId(id) {
-  return id === BLOCK.AIR || (BLOCK_TYPES[id]?.liquid ?? false);
+  return id === BLOCK.AIR || (BLOCK_TYPES[id]?.liquid ?? false) || isThinId(id);
+}
+
+// Vines or moss: a flat panel you walk through (see `thin` above).
+export function isThinId(id) {
+  return BLOCK_TYPES[id]?.thin ?? false;
+}
+
+// The vines that cling to a wall in direction (dx, dz) from them, e.g.
+// (1, 0) = the wall is to the east. undefined for anything else.
+export function vinesTowards(dx, dz) {
+  return { '1,0': BLOCK.VINES_E, '-1,0': BLOCK.VINES_W, '0,1': BLOCK.VINES_S, '0,-1': BLOCK.VINES_N }[`${dx},${dz}`];
+}
+
+// Can the crosshair pick it? Anything solid, plus thin vines and moss.
+export function isTargetableId(id) {
+  return isSolidId(id) || isThinId(id);
 }
 
 // The block you collect when you break block `id`.

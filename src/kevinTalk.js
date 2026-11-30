@@ -16,6 +16,9 @@ import { BLOCK } from './blocks.js';
 //     visit; waits until he's quiet, never cuts in)
 //   - you craft your very first Time anchor (once ever; waits until you've
 //     closed the inventory and he's quiet, never cuts in)
+//   - back home after a trip: what happened while you were away (your Time
+//     anchors gathered things, or the place overgrew). Once per trip, a few
+//     seconds after his landing line, when he's quiet; never cuts in.
 //   Only if he's been quiet for QUIET_GAP, and each with its own cooldown too:
 //   - he falls behind and teleports to you
 //   - you fall out of the bottom of the world
@@ -48,6 +51,8 @@ const DAY_NIGHT_CHANCE = 0.25;    // chance he mentions sunset/sunrise (0 = neve
 const HIT_COOLDOWN = 8;           // seconds before he'll comment on being hit again (ignores QUIET_GAP)
 const TELEPORT_COOLDOWN = 180;    // seconds before he'll comment on catching up with you again
 const FELL_COOLDOWN = 60;         // seconds before he'll comment on you falling out of the world again
+const HOME_NEWS_GAP = 4;          // seconds after his landing line before the home news
+const HOME_NEWS_MIN_ITEMS = 2;    // the anchor news needs at least this many items gathered
 // ==========================================================
 
 const HELLO_DELAY = 2.5;          // seconds after you first start playing
@@ -118,6 +123,18 @@ export class KevinTalk {
     this.seenTypes = new Set(); // creature types already remarked on this visit
     this.sightTimer = SIGHT_EVERY;
     this.anchorLinePending = false; // you crafted your first Time anchor: he'll say so when he can
+    this.newsPending = null;  // home news after a trip, waiting for him to be free: { kind, count }
+  }
+
+  // Back home after a trip (main.js): what happened at home meanwhile.
+  // gathered = items the Time anchors gathered, grown = blocks of overgrowth
+  // (overgrowth.js). Said once, when he's free. Nothing happened = nothing said.
+  homeNews(gathered, grown) {
+    const busy = gathered >= HOME_NEWS_MIN_ITEMS;
+    const wild = grown > 0;
+    if (busy && wild) this.newsPending = { kind: 'homeBothNews', count: gathered };
+    else if (busy) this.newsPending = { kind: 'homeAnchorNews', count: gathered };
+    else if (wild) this.newsPending = { kind: 'homeWildNews', count: 0 };
   }
 
   // You crafted something (craftingPanel.js). The first Time anchor ever gets
@@ -301,7 +318,16 @@ export class KevinTalk {
       this.say(pickLine('timeAnchor'), { interrupt: false });
     }
 
-    // Once in a long while, an idle remark (night has its own). Switch off with IDLE_CHATTER.
+    // Home news after a trip (once his landing line has finished).
+    if (this.newsPending && playing && !this.speaking && !this.waiting && this.sinceSpoke >= HOME_NEWS_GAP) {
+      const { kind, count } = this.newsPending;
+      this.newsPending = null;
+      this.note(kind === 'homeWildNews' ? 'home overgrew while the player was away'
+        : `the player's Time anchors gathered ${count} things while they were away`);
+      this.say(pickLine(kind, count), { interrupt: false });
+    }
+
+        // Once in a long while, an idle remark (night has its own). Switch off with IDLE_CHATTER.
     if (IDLE_CHATTER && playing) {
       this.idleTimer -= dt;
       if (this.idleTimer <= 0 && this.remark('idle', pickLine(night ? 'idleNight' : 'idle'), 0)) {

@@ -619,6 +619,80 @@ function paintTimeAnchor(t, rand) {
   }
 }
 
+function paintVines(t, rand) {
+  // Ivy for a flat panel on a wall: wavy strands running top to bottom
+  // (they line up with the panel above, so stacked vines look like one
+  // plant), some ending early, with little leaves along them. The rest is
+  // see-through, so the wall shows between the strands.
+  const c = C.vines;
+  for (let v = 0; v < 6; v++) {
+    let x = Math.floor(v * 2.7 + rand() * 2);
+    const start = x;
+    const length = rand() < 0.5 ? TILE : 8 + Math.floor(rand() * 8);
+    for (let y = 0; y < length; y++) {
+      // Wander a little, but come back to the start by the bottom so the
+      // strands meet the panel below.
+      if (y > 1 && y < TILE - 3 && rand() < 0.3) x += rand() < 0.5 ? -1 : 1;
+      if (y >= TILE - 3) x += Math.sign(start - x);
+      t.set(x, y, pick(rand, c.stem));
+      if (rand() < 0.35) {
+        const side = rand() < 0.5 ? -1 : 1;
+        t.set(x + side, y, pick(rand, c.leaf));
+        t.set(x + side * 2, y, pick(rand, c.leaf));
+        t.set(x + side, y - 1, c.leafLit);
+      }
+    }
+  }
+}
+
+function paintMoss(t, rand) {
+  // A carpet of moss seen from above: soft and lumpy, with a few holes
+  // and ragged edges so it looks grown, not laid.
+  const c = C.moss;
+  for (let y = 0; y < TILE; y++) {
+    for (let x = 0; x < TILE; x++) {
+      const edge = Math.min(x, y, TILE - 1 - x, TILE - 1 - y);
+      if (edge === 0 && rand() < 0.45) continue; // ragged edge
+      if (rand() < 0.06) continue;               // small holes
+      t.set(x, y, pick(rand, c.base));
+    }
+  }
+  for (let i = 0; i < 10; i++) {
+    const x = 1 + Math.floor(rand() * 14);
+    const y = 1 + Math.floor(rand() * 14);
+    t.set(x, y, c.tuft);
+    t.set(x + 1, y, c.tuftLit);
+  }
+}
+
+function paintBush(t, rand) {
+  // A round leafy bush: rounded corners (see-through), light yellow-green
+  // leaves (unlike the dark teal tree needles), darker inside, a few berries.
+  const c = C.bush;
+  for (let y = 0; y < TILE; y++) {
+    for (let x = 0; x < TILE; x++) {
+      const dx = Math.max(0, Math.abs(x - 7.5) - 4);
+      const dy = Math.max(0, Math.abs(y - 7.5) - 4);
+      if (Math.hypot(dx, dy) > 3.6) continue; // outside the rounded corners
+      t.set(x, y, pick(rand, c.shadow));
+    }
+  }
+  // Clumps of leaves, lit on top.
+  for (let i = 0; i < 22; i++) {
+    const x = 1 + Math.floor(rand() * 14);
+    const y = 1 + Math.floor(rand() * 14);
+    if (!t.pixels[(y * TILE + x) * 4 + 3]) continue;
+    t.set(x, y, pick(rand, c.leaf));
+    if (x + 1 < TILE && t.pixels[(y * TILE + x + 1) * 4 + 3]) t.set(x + 1, y, pick(rand, c.leaf));
+    if (y > 0 && t.pixels[((y - 1) * TILE + x) * 4 + 3]) t.set(x, y - 1, c.lit);
+  }
+  for (let i = 0; i < 4; i++) {
+    const x = 3 + Math.floor(rand() * 10);
+    const y = 3 + Math.floor(rand() * 10);
+    t.set(x, y, c.berry);
+  }
+}
+
 const PAINTERS = {
   grass_top: paintGrassTop,
   grass_side: paintGrassSide,
@@ -646,6 +720,9 @@ const PAINTERS = {
   ember_lamp: paintEmberLamp,
   frost_glass: paintFrostGlass,
   time_anchor: paintTimeAnchor,
+  vines: paintVines,
+  moss: paintMoss,
+  bush: paintBush,
 };
 const TILE_NAMES = Object.keys(PAINTERS);
 

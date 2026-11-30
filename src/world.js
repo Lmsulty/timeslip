@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLOCK, isSolidId } from './blocks.js';
+import { BLOCK, isSolidId, isTargetableId } from './blocks.js';
 import { THEME } from './theme.js';
 import { Terrain } from './terrain.js';
 import { buildChunkMesh, disposeChunkMesh, LIGHT_SPREAD, hasOwnLight, ownLightReach } from './chunkMesh.js';
@@ -65,6 +65,7 @@ export class World {
     this.shipCells = new Map(); // chunk key -> [[lx, y, lz], ...]: where the ship's invisible hull goes
     this.chunks = new Map();    // key "cx,cz" -> Chunk (only the loaded ones)
     this.group = new THREE.Group(); // add this to the scene to see the world
+    this.changeListeners = []; // told about every block change (onChange)
 
     // Chunk loading
     this.centerCX = null; // the chunk the player was in last time we checked
@@ -122,6 +123,11 @@ export class World {
 
   isSolid(x, y, z) {
     return isSolidId(this.getBlock(x, y, z));
+  }
+
+  // Can the crosshair pick the block here? (Solid blocks, plus thin vines and moss.)
+  isTargetable(x, y, z) {
+    return isTargetableId(this.getBlock(x, y, z));
   }
 
   // Where the spaceship's invisible hull goes: a list of block cells
@@ -190,6 +196,13 @@ export class World {
 
   // ---- Changing blocks ----
 
+  // Call fn(x, y, z, oldId, newId) whenever setBlock changes a block (by
+  // you, Kevin, or anything else). E.g. timeAnchor.js uses it to notice
+  // Time anchors being placed and broken.
+  onChange(fn) {
+    this.changeListeners.push(fn);
+  }
+
   // Change one block, remember the change, and redraw only the chunks that
   // could look different. Returns true if the block was changed.
   setBlock(x, y, z, id) {
@@ -210,6 +223,7 @@ export class World {
     if (hasOwnLight(old)) chunk.lightBlocks--;
     if (hasOwnLight(id)) chunk.lightBlocks++;
     chunk.set(lx, y, lz, id);
+    for (const fn of this.changeListeners) fn(x, y, z, old, id);
     this.editStore.record(this.chunkKey(cx, cz), lx, y, lz, id, this.terrain.blockAt(x, y, z));
 
     // Redraw this chunk right away, so the change shows this frame.

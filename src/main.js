@@ -32,6 +32,8 @@ import { KevinBuilder } from './kevinBuild.js';
 import { KevinOrders } from './kevinOrders.js';
 import { KevinGhost } from './kevinGhost.js';
 import { TitleScreen } from './titleScreen.js';
+import { TimeAnchors, clearAnchorSave } from './timeAnchor.js';
+import { growOvergrowth, tidyOvergrowth, keepOvergrowthSupported } from './overgrowth.js';
 
 // Interface colours (CSS variables) from theme.js, before anything is shown.
 applyUiTheme();
@@ -100,6 +102,25 @@ const shipSite = chooseShipSite(world.terrain, editStore, land);
 world.setShipCells(shipSite.cells);
 const ship = new Ship(scene, shipSite);
 
+// ---- Home catches up after a trip (home only) ----
+// Time anchors gather things on the home clock (timeAnchor.js). Back from a
+// trip, they catch up on everything they gathered while you were away, and
+// nature creeps into what you built and dug (overgrowth.js). Once per trip,
+// and before any land is drawn, so it's all there from the first frame.
+const atHome = THEME.planet === 'home';
+const timeAnchors = atHome ? new TimeAnchors(scene, world, editStore, timeSlip) : null;
+let homeNews = null; // what Kevin tells you about it: { gathered, grown }
+keepOvergrowthSupported(world); // vines, moss and bushes go when what they grow on goes
+if (atHome) {
+  tidyOvergrowth({ world, editStore, ship: shipSite }); // nothing left floating from older saves
+  const gathered = timeAnchors.gatherAll();
+  const tripHomeSeconds = timeSlip.homeCatchUp();
+  if (tripHomeSeconds !== null) {
+    const grew = growOvergrowth({ world, editStore, ship: shipSite, homeSeconds: tripHomeSeconds });
+    homeNews = { gathered, grown: grew.vines + grew.moss + grew.bushes + grew.grass };
+  }
+}
+
 // You (and Kevin) start beside the ship's ramp. Build the ground around it
 // right away so there's something to stand on; the rest streams in over the
 // next second.
@@ -147,6 +168,7 @@ const kevin = new Kevin(scene, world, player, camera, document.getElementById('k
 // The hotbar's scroll wheel only works while playing (mouse captured).
 const hotbar = new Hotbar(document.getElementById('hotbar'), inventory, () => player.locked);
 const interaction = new Interaction(camera, world, player, scene, hotbar, inventory, mobs, kevin);
+interaction.anchors = timeAnchors; // right-click a Time anchor to collect (at home)
 
 // ---- Renaming Kevin: look at him and press N (kevinName.js) ----
 new RenameBox(document.getElementById('kevin-rename'), player, () => interaction.lookingAtKevin);
@@ -158,6 +180,7 @@ const kevinTalk = new KevinTalk(kevin, player, dayNight, camera,
   new KevinCaption(document.getElementById('kevin-caption')), kevinVoice);
 timeSlip.setTalk(kevinTalk, player); // Kevin's time slip warnings
 kevinTalk.watchCreatures(mobs);      // he remarks the first time you see each creature
+if (homeNews) kevinTalk.homeNews(homeNews.gathered, homeNews.grown); // after his landing line
 
 // ---- Kevin building things you ask for in the chat (kevinBuild.js) ----
 const kevinBuilder = new KevinBuilder({
@@ -243,6 +266,7 @@ document.getElementById('reset').addEventListener('click', (e) => {
   if (!confirm(`Reset ${PLANET.name}?\n\nEverything you've built or broken on this planet will be lost. ` +
     'Your inventory and your other planets are kept.')) return;
   editStore.clear();
+  timeAnchors?.clear(); // at home, what the Time anchors gathered goes too
   location.reload(); // start fresh: the planet regenerates from its seed
 });
 
@@ -257,6 +281,8 @@ document.getElementById('reset-all').addEventListener('click', (e) => {
   clearAllPlanetEdits();  // ...and every other planet
   inventory.clear();
   timeSlip.clear();
+  timeAnchors?.clear();   // what the Time anchors gathered (at home)...
+  clearAnchorSave();      // ...and from anywhere
   resetKevinName();       // back to "Kevin"
   forgetAnchorLine();     // he'll comment on your first Time anchor again
   forgetPlanet();         // the reload starts at home
@@ -297,6 +323,7 @@ function loop(now) {
   // (not paused, in the inventory or on the star map). Before dayNight,
   // which follows home time at home.
   timeSlip.update(dt, player.locked || !!cutscene.active);
+  timeAnchors?.update(dt, camera); // gather on the home clock, sparkle when there's something waiting
   dayNight.update(dt); // after the player moves, so the sky is centred on the camera
   cutscene.updateSky(); // takeoff: darkens the sky (after dayNight has set its colours)
   underwater.update();  // after dayNight, which sets the haze colour every frame

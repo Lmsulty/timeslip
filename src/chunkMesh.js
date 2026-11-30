@@ -196,6 +196,26 @@ const FACE_UVS = BLOCK_TYPES.map((type) =>
   type.textures ? FACES.map((face) => getTileUV(type.textures[face.tile])) : null
 );
 
+// ---- Thin blocks (vines, moss): one flat panel, not a cube ----
+// The panel is the face pointing AWAY from the block it grows on (its
+// `attach` in blocks.js), slid right up against that block, so it lies
+// flush on it like ivy on a wall or a carpet on a floor. A small gap stops
+// it flickering into the block behind.
+const PANEL_GAP = { side: 0.03, top: 0.05 }; // moss sits a touch higher, so it reads as a layer
+const PANELS = BLOCK_TYPES.map((type) => {
+  if (!type.thin) return null;
+  const a = type.attach;
+  const f = FACES.findIndex(({ dir }) => dir.every((v, k) => v === -a[k]));
+  const axis = a.findIndex((v) => v !== 0);
+  const gap = a[1] !== 0 ? PANEL_GAP.top : PANEL_GAP.side;
+  const corners = FACES[f].corners.map((corner) => {
+    const moved = [...corner];
+    moved[axis] += a[axis] * (1 - gap);
+    return moved;
+  });
+  return { f, face: { dir: FACES[f].dir, corners } };
+});
+
 // ---- Ambient occlusion: soft shadows where blocks meet ----
 // Each corner of a face looks at the 3 blocks just in front of it that touch
 // that corner: one on each side, and one diagonally. The more of them are
@@ -577,6 +597,14 @@ export function buildChunkMesh(world, chunk, chunkSize, worldHeight) {
         const uvs = FACE_UVS[id];
         if (!uvs) continue; // never drawn (e.g. the spaceship's invisible hull)
         const list = lists[BLOCK_TYPES[id].renderType];
+
+        // Vines and moss: just their one flat panel, lit by the light in their own space.
+        const panel = PANELS[id];
+        if (panel) {
+          const glow = spills.length ? glowAt(i) : null;
+          list.addFace(ox + lx, y, oz + lz, panel.face, uvs[panel.f], BRIGHTNESS[light[i]], NO_SHADE, glow);
+          continue;
+        }
 
         for (let f = 0; f < FACES.length; f++) {
           const dy = FACES[f].dir[1];

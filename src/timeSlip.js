@@ -142,7 +142,13 @@ export class TimeSlip {
       const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
       if (!saved) return;
       this.homeTotal = Number(saved.homeTotal) || 0;
-      if (saved.trip) this.trip = { ship: Number(saved.trip.ship) || 0, home: Number(saved.trip.home) || 0 };
+      if (saved.trip) {
+        this.trip = {
+          ship: Number(saved.trip.ship) || 0,
+          home: Number(saved.trip.home) || 0,
+          grown: !!saved.trip.grown, // home has already caught up on this trip (see homeCatchUp)
+        };
+      }
     } catch (err) {
       console.warn('Could not load the clocks:', err);
     }
@@ -180,8 +186,20 @@ export class TimeSlip {
 
   // Taking off from home (cutscene.js): both clocks back to zero.
   startTrip() {
-    this.trip = { ship: 0, home: 0 };
+    this.trip = { ship: 0, home: 0, grown: false };
     this.save();
+  }
+
+  // Back home after a trip, has home caught up yet (overgrowth.js, plus
+  // Kevin's news about it)? Returns the trip's home time in seconds the
+  // FIRST time it's asked, and remembers (in the save) that it's been done,
+  // so it only ever happens once per trip, even if the page reloads during
+  // the landing. Otherwise (no trip, or already done) returns null.
+  homeCatchUp() {
+    if (!this.trip || this.trip.grown) return null;
+    this.trip.grown = true;
+    this.save();
+    return this.trip.home;
   }
 
   // The trip so far in words, for Kevin: { away, aged }, or null if there isn't one.

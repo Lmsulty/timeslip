@@ -829,6 +829,22 @@ export const THEME = {
       core: '#ffffff',     // the bright core
       coreGlow: '#e4d8ff',
     },
+    vines: {               // ivy flat on walls (the gaps are see-through)
+      stem: ['#2f5a2a', '#386a30'],
+      leaf: ['#4f8a3a', '#467f34'],
+      leafLit: '#7fb456',
+    },
+    moss: {                // a thin carpet of moss on top of blocks
+      base: ['#4a7d34', '#3f6e2e', '#55893a', '#477a32'],
+      tuft: '#62973f',
+      tuftLit: '#86b955',
+    },
+    bush: {                // small round bushes: lighter and yellower than tree needles
+      shadow: ['#3d6b26', '#44752a'],
+      leaf: ['#6a9f3a', '#76ab42', '#5f9334'],
+      lit: '#a2cc5c',
+      berry: '#c8413a',    // a few red berries
+    },
   },
 
   // ---- Interface (pause screen, FPS box, hotbar...) ----

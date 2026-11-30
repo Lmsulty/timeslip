@@ -81,6 +81,17 @@ export function makeIcon(blockId) {
   const textures = BLOCK_TYPES[blockId]?.textures;
   if (!textures) return canvas; // nothing to draw (e.g. air)
 
+  // Vines and moss are flat, so their icon is flat too: the tile itself,
+  // made bigger (like items). Moss is drawn as a lying-down diamond.
+  if (BLOCK_TYPES[blockId].thin) {
+    if (BLOCK_TYPES[blockId].attach[1] === -1) {
+      drawFace(ctx, textures.top, [HALF_WIDTH, SLOPE, -HALF_WIDTH, SLOPE, CENTER_X, ICON_SIZE / 2 - SLOPE], 0);
+    } else {
+      ctx.drawImage(getTileCanvas(textures.side), 6, 6, ICON_SIZE - 12, ICON_SIZE - 12);
+    }
+    return canvas;
+  }
+
   const w = HALF_WIDTH;
   const s = SLOPE;
   const h = SIDE_HEIGHT;
