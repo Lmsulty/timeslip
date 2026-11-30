@@ -9,6 +9,7 @@ const WALK_SPEED = 4.5;         // blocks per second
 const JUMP_SPEED = 8;           // upward speed when jumping (clears 1 block)
 const GRAVITY = 25;             // blocks per second, per second
 const MAX_FALL_SPEED = 40;
+const SHOVE_FADE = 6;           // how fast a shove from a creature dies away (bigger = shorter push)
 const MOUSE_SENSITIVITY = 0.002;
 
 // When the mouse is captured again (after a menu, or the pause screen), some
@@ -33,6 +34,7 @@ export class Player {
     // Position is the centre of the player's feet.
     this.position = { x: 0, y: 0, z: 0 };
     this.velocity = { x: 0, y: 0, z: 0 };
+    this.shoveSpeed = { x: 0, z: 0 }; // a push from a creature (see shove()), fading out
     this.onGround = false;
     this.halfWidth = HALF_WIDTH; // body size, for physics.js
     this.height = HEIGHT;
@@ -56,7 +58,18 @@ export class Player {
     this.spawnPoint = { x, y, z };
     this.position = { x, y, z };
     this.velocity = { x: 0, y: 0, z: 0 };
+    this.shoveSpeed = { x: 0, z: 0 };
     this.updateCamera();
+  }
+
+  // Pushed by a creature (e.g. a cinder golem you hit): sent along (dx, dz)
+  // at `speed` blocks per second, fading out quickly, with a little hop of `up`.
+  // No damage: you just get moved. Your own walking still works on top.
+  shove(dx, dz, speed, up) {
+    const d = Math.hypot(dx, dz) || 1;
+    this.shoveSpeed.x = (dx / d) * speed;
+    this.shoveSpeed.z = (dz / d) * speed;
+    if (this.onGround) this.velocity.y = up;
   }
 
   // ---- Input ----
@@ -179,6 +192,13 @@ export class Player {
     }
     this.velocity.x = moveX * WALK_SPEED;
     this.velocity.z = moveZ * WALK_SPEED;
+
+    // A shove from a creature, on top of walking. It fades out in about half a second.
+    const fade = Math.exp(-SHOVE_FADE * dt);
+    this.shoveSpeed.x *= fade;
+    this.shoveSpeed.z *= fade;
+    this.velocity.x += this.shoveSpeed.x;
+    this.velocity.z += this.shoveSpeed.z;
 
     // Jumping and gravity.
     if (this.keys.has('Space') && this.onGround) {

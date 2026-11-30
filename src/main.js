@@ -157,6 +157,7 @@ const kevinTalk = new KevinTalk(kevin, player, dayNight, camera,
   new KevinBubble(document.getElementById('kevin-bubble')),
   new KevinCaption(document.getElementById('kevin-caption')), kevinVoice);
 timeSlip.setTalk(kevinTalk, player); // Kevin's time slip warnings
+kevinTalk.watchCreatures(mobs);      // he remarks the first time you see each creature
 
 // ---- Kevin building things you ask for in the chat (kevinBuild.js) ----
 const kevinBuilder = new KevinBuilder({

@@ -17,6 +17,9 @@ import { BLOCK_TYPES } from './blocks.js';
 export const ITEM = {
   GRAZER_FLEECE: 100,
   GLOW_DUST: 101,
+  EEL_SCALE: 102,      // water world (reef eel)
+  CINDER_SHARD: 103,   // lava planet (cinder golem)
+  FROST_CRYSTAL: 104,  // Hoarveil (frost crawler)
 };
 
 //  name: what it's called (in recipes, drops, and on screen)
@@ -24,6 +27,9 @@ export const ITEM = {
 export const ITEM_TYPES = [
   { id: ITEM.GRAZER_FLEECE, name: 'grazer fleece', icon: 'grazer_fleece' },
   { id: ITEM.GLOW_DUST, name: 'glow dust', icon: 'glow_dust' },
+  { id: ITEM.EEL_SCALE, name: 'eel scale', icon: 'eel_scale' },
+  { id: ITEM.CINDER_SHARD, name: 'cinder shard', icon: 'cinder_shard' },
+  { id: ITEM.FROST_CRYSTAL, name: 'frost crystal', icon: 'frost_crystal' },
 ];
 
 const ITEMS_BY_ID = new Map(ITEM_TYPES.map((item) => [item.id, item]));

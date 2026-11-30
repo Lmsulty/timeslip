@@ -28,6 +28,8 @@ const HIT_COOLDOWN = 0.3;    // can't be hit again this soon (one click = one hi
 const DYING_TIME = 0.35;     // how long it takes to shrink away
 const SHADE_EVERY = 0.5;     // seconds between "is there open sky above me?" checks
 const VIEW_HALF_ANGLE = 0.95; // about 55 degrees: "in front of the player" for spawning
+const SWIM_SETTLE = 2;       // how quickly swimmers drift to the middle of the water (bigger = faster)
+const SWIM_DRAG = 3;         // how quickly a swimmer slows down after being hit
 
 // Block name -> id (stops with a clear message if mobTypes.js has a typo).
 function blockId(name, mobName) {
@@ -74,7 +76,7 @@ export class Mobs {
       if (!BRAINS[type.brain]) throw new Error(`mobTypes.js, ${type.name}: no brain called "${type.brain}"`);
       return {
         type,
-        groundId: blockId(type.spawn.ground, type.name),
+        groundId: blockId(type.spawn.ground, type.name), // swimmers: the block they swim in
         drops: dropList(type),
         bounds: modelBounds(type),
         renderer: new MobRenderer(type, type.spawn.maxCount, scene),
@@ -144,15 +146,15 @@ export class Mobs {
       // Shrinking away (it still flies back from the last hit).
       mob.dyingTimer -= dt;
       if (mob.dyingTimer <= 0) mob.removed = true;
-      if (mob.onGround) {
+      if (mob.onGround || type.swims) {
         v.x *= Math.exp(-6 * dt);
         v.z *= Math.exp(-6 * dt);
       }
     } else if (mob.stun > 0) {
       // Flying back from a hit: no walking, just slow down along the ground.
       mob.stun -= dt;
-      if (mob.onGround) {
-        const slow = Math.exp(-6 * dt);
+      if (mob.onGround || type.swims) {
+        const slow = Math.exp(-(type.swims ? SWIM_DRAG : 6) * dt);
         v.x *= slow;
         v.z *= slow;
       }
@@ -179,8 +181,10 @@ export class Mobs {
       this.keepApart(mob);
     }
 
-    // Gravity, then move (stopping at blocks).
-    v.y = Math.max(v.y - GRAVITY * dt, -MAX_FALL_SPEED);
+    // Gravity (swimmers in water float instead), then move (stopping at blocks).
+    const swimY = type.swims ? this.swimHeight(mob) : null;
+    if (swimY !== null) v.y = (swimY - mob.position.y) * SWIM_SETTLE;
+    else v.y = Math.max(v.y - GRAVITY * dt, -MAX_FALL_SPEED);
     moveBody(mob, this.world, v.x * dt, v.y * dt, v.z * dt);
 
     // Stuck (trying to walk forward without getting anywhere)? React.
@@ -212,6 +216,21 @@ export class Mobs {
     const reach = mob.halfWidth + 0.5;
     const ax = Math.floor(mob.position.x + Math.sin(mob.yaw) * reach);
     const az = Math.floor(mob.position.z + Math.cos(mob.yaw) * reach);
+
+    // Swimmers: anything that isn't water ahead (land, a wall, a dug-out
+    // hole) counts as a wall, so they never swim out of the sea.
+    if (mob.type.swims) {
+      const id = this.types.find((e) => e.type === mob.type).groundId;
+      const bottom = Math.floor(mob.position.y);
+      const top = Math.floor(mob.position.y + mob.height);
+      for (let y = bottom; y <= top; y++) {
+        if (w.getBlock(ax, y, az) !== id) {
+          this.blocked(mob);
+          return false;
+        }
+      }
+      return true;
+    }
     const y = Math.floor(mob.position.y + 0.01); // the block its feet are in
 
     if (w.isSolid(ax, y, az)) {
@@ -239,6 +258,25 @@ export class Mobs {
     if (!mob.onGround) return true; // mid-hop: keep going
     this.blocked(mob); // a cliff: don't walk off it
     return false;
+  }
+
+  // ---- Swimming ----
+  // The height a swimmer wants to float at: the middle of the water it's in
+  // (between the sea floor and the surface). null = it's not in water (e.g.
+  // the water around it was dug or built over), so gravity takes over.
+  swimHeight(mob) {
+    const w = this.world;
+    const id = this.types.find((e) => e.type === mob.type).groundId;
+    const x = mob.position.x;
+    const z = mob.position.z;
+    const middle = Math.floor(mob.position.y + mob.height / 2);
+    if (w.getBlock(x, middle, z) !== id) return null;
+    let floor = middle;  // lowest water block under it...
+    while (floor > 0 && w.getBlock(x, floor - 1, z) === id) floor--;
+    let surface = middle; // ...and the highest above it
+    while (w.getBlock(x, surface + 1, z) === id) surface++;
+    const depth = surface + 1 - floor;
+    return floor + Math.max(0, (depth - mob.height) / 2);
   }
 
   blocked(mob) {
@@ -324,8 +362,17 @@ export class Mobs {
     // Only on land that's being drawn (not the hidden outer ring of chunks).
     const chunk = w.getChunk(Math.floor(x / 16), Math.floor(z / 16));
     if (!chunk?.mesh) return null;
-    const y = w.getSurfaceY(x, z);
-    if (w.getBlock(x, y - 1, z) !== entry.groundId) return null; // wrong ground (or a treetop)
+    let y = w.getSurfaceY(x, z);
+    if (type.swims) {
+      // Swimmers: there must be at least minDepth blocks of water above the
+      // sea floor here. It starts in the middle of the water.
+      let depth = 0;
+      while (w.getBlock(x, y + depth, z) === entry.groundId) depth++;
+      if (depth < type.swims.minDepth) return null;
+      y += Math.max(0, (depth - type.height) / 2);
+    } else if (w.getBlock(x, y - 1, z) !== entry.groundId) {
+      return null; // wrong ground (or a treetop)
+    }
 
     const mob = {
       type,

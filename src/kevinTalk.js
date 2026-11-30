@@ -11,6 +11,8 @@ import { speakingTime } from './kevinVoice.js';
 //   - you start playing (hello)
 //   - you stare at the black hole for a couple of seconds
 //   - you hit him (more annoyed the more you do it; cuts in if he's talking)
+//   - you first see one of this planet's creatures (once per creature per
+//     visit; waits until he's quiet, never cuts in)
 //   Only if he's been quiet for QUIET_GAP, and each with its own cooldown too:
 //   - he falls behind and teleports to you
 //   - you fall out of the bottom of the world
@@ -33,7 +35,8 @@ import { speakingTime } from './kevinVoice.js';
 // The overall rule: after he finishes ANY line, he stays quiet for at least
 // this many seconds before saying something on his own (idle remarks, hits,
 // teleports, falls, sunset/sunrise). Hello, being hit, the black hole, the
-// rocket, time slip warnings, chat replies and building lines ignore this rule.
+// rocket, time slip warnings, first sight of a creature, chat replies and
+// building lines ignore this rule.
 const QUIET_GAP = 60;
 
 const IDLE_CHATTER = true;        // false = no idle remarks at all
@@ -48,6 +51,9 @@ const HELLO_DELAY = 2.5;          // seconds after you first start playing
 const STARE_TIME = 2;             // seconds of staring at the black hole before he comments
 const STARE_ANGLE = 0.97;         // how close to dead-centre counts as staring (1 = exactly)
 const BLACK_HOLE_COOLDOWN = 180;  // seconds before he'll comment on it again
+const SIGHT_DISTANCE = 18;        // a creature this close (in blocks)...
+const SIGHT_ANGLE = 0.6;          // ...and roughly in front of you (1 = dead centre) counts as "seen"
+const SIGHT_EVERY = 0.5;          // seconds between checks for creatures in view
 const NIGHT_FROM = 20;            // hour the night starts...
 const NIGHT_UNTIL = 6;            // ...and ends (same as mobs.js)
 const MAX_WAIT = 6;               // a line waiting its turn is dropped if it waits longer than this
@@ -55,6 +61,7 @@ const EVENT_MEMORY = 180;         // seconds he remembers recent events for (sen
 const EVENT_COUNT = 5;            // ...and at most this many
 
 const look = new THREE.Vector3();
+const toMob = new THREE.Vector3();
 
 function randomBetween([a, b]) {
   return a + Math.random() * (b - a);
@@ -86,6 +93,38 @@ export class KevinTalk {
     this.falls = player.falls;
     this.clock = 0;
     this.events = [];        // recent happenings, for the chat's game context: [{ text, key, time }]
+    this.mobs = null;        // the creatures (mobs.js), set with watchCreatures()
+    this.seenTypes = new Set(); // creature types already remarked on this visit
+    this.sightTimer = SIGHT_EVERY;
+  }
+
+  // Let him notice creatures (mobs.js), so he remarks the first time you see each kind.
+  watchCreatures(mobs) {
+    this.mobs = mobs;
+  }
+
+  // The first time a creature with a `kevinLine` (mobTypes.js) is near you
+  // and in front of you, he says that line. Once per kind per visit (a visit
+  // = until the page reloads, which travelling does). Only when he's quiet:
+  // if he's busy, it simply tries again on the next check.
+  checkCreatureSightings(dt, playing) {
+    this.sightTimer -= dt;
+    if (!this.mobs || this.sightTimer > 0) return;
+    this.sightTimer = SIGHT_EVERY;
+    if (!playing || this.speaking || this.waiting) return;
+    const eye = this.camera.position;
+    this.camera.getWorldDirection(look);
+    for (const mob of this.mobs.list) {
+      const type = mob.type;
+      if (!type.kevinLine || mob.dying || this.seenTypes.has(type)) continue;
+      toMob.set(mob.position.x - eye.x, mob.position.y + mob.height / 2 - eye.y, mob.position.z - eye.z);
+      const distance = toMob.length();
+      if (distance > SIGHT_DISTANCE || toMob.dot(look) < SIGHT_ANGLE * distance) continue;
+      this.seenTypes.add(type);
+      this.note(`the player saw a ${type.name.toLowerCase()} for the first time`);
+      this.say(pickLine(type.kevinLine), { interrupt: false });
+      return;
+    }
   }
 
   // Remember something that happened (for chat replies, see kevinChat.js).
@@ -218,6 +257,9 @@ export class KevinTalk {
       this.note('the player stared at the black hole');
       if (this.say(pickLine('blackHole'), { interrupt: false })) this.blackHoleCooldown = BLACK_HOLE_COOLDOWN;
     }
+
+    // The first time you see each of this planet's creatures.
+    this.checkCreatureSightings(dt, playing);
 
     // Once in a long while, an idle remark (night has its own). Switch off with IDLE_CHATTER.
     if (IDLE_CHATTER && playing) {

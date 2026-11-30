@@ -126,9 +126,94 @@ function paintGlowDust(s, rand) {
   s.set(8, 5, c.sparkle);
 }
 
+function paintEelScale(s, rand) {
+  // A rounded, shield-shaped scale: wide at the top, coming to a soft point
+  // at the bottom, with a pearly rim and a couple of curved ridges.
+  const c = C.eelScale;
+  for (let y = 2; y <= 14; y++) {
+    const t = (y - 2) / 12; // 0 at the top, 1 at the bottom
+    const half = t < 0.45 ? 5.5 : 5.5 * Math.sqrt(Math.max(0, 1 - ((t - 0.45) / 0.58) ** 2));
+    for (let x = 0; x < SIZE; x++) {
+      const dx = x + 0.5 - 8;
+      if (Math.abs(dx) > half) continue;
+      const fromEdge = half - Math.abs(dx);
+      let color = pick(rand, c.base);
+      if (fromEdge < 1 || y === 2) color = c.rim;                // pearly rim
+      else if (dx + (y - 7) < -4) color = c.light;                // shine, top-left
+      else if (y === 7 || y === 11) color = c.dark;               // ridges
+      else if (dx > 2.5 && y > 8) color = c.dark;                 // shadowed lower right
+      s.set(x, y, color);
+    }
+  }
+  s.outline(c.outline);
+}
+
+function paintCinderShard(s, rand) {
+  // A jagged diagonal chip of black glass with a glowing orange vein through it.
+  const c = C.cinderShard;
+  // The shard's outline, row by row: [left, right] edge for each row from y = 1.
+  const rows = [
+    [10, 11], [9, 12], [8, 12], [8, 13], [7, 12], [6, 12], [5, 11], [5, 11],
+    [4, 10], [3, 10], [3, 9], [2, 8], [3, 7], [3, 6],
+  ];
+  rows.forEach(([a, b], i) => {
+    const y = i + 1;
+    for (let x = a; x <= b; x++) {
+      let color = pick(rand, c.base);
+      if (x === a || x === a + 1) color = c.light; // glassy facet on the left
+      s.set(x, y, color);
+    }
+  });
+  // The vein: a wobbly line running down the middle of the shard.
+  rows.forEach(([a, b], i) => {
+    const y = i + 1;
+    if (y < 2 || y > 13) return;
+    const x = Math.round((a + b) / 2 + (rand() < 0.3 ? 1 : 0));
+    s.set(x, y, c.glow);
+    if (y > 5 && y < 10) s.set(x, y, c.core);
+  });
+  s.outline(c.outline);
+}
+
+function paintFrostCrystal(s, rand) {
+  // A crystal point standing upright: light facet on the left, shade on the right.
+  const c = C.frostCrystal;
+  for (let y = 1; y <= 14; y++) {
+    const half = y < 6 ? (y - 1) * 0.75 : y > 12 ? 3.75 - (y - 12) * 0.9 : 3.75;
+    for (let x = 0; x < SIZE; x++) {
+      const dx = x + 0.5 - 8;
+      if (Math.abs(dx) > half + 0.01) continue;
+      let color = pick(rand, c.base);
+      if (dx < -half * 0.35) color = c.light;
+      else if (dx > half * 0.4) color = c.dark;
+      s.set(x, y, color);
+    }
+  }
+  // A small second point leaning against it.
+  for (let y = 8; y <= 14; y++) {
+    const half = Math.min(1.5, (y - 8) * 0.5);
+    for (let x = 0; x < SIZE; x++) {
+      const dx = x + 0.5 - 13;
+      if (Math.abs(dx) <= half + 0.01 && !s.isFilled(x, y)) s.set(x, y, dx < 0 ? c.light : c.dark);
+    }
+  }
+  s.outline(c.outline);
+  // Sparkles (after the outline, so they have none).
+  s.set(7, 5, c.sparkle);
+  s.set(6, 9, c.sparkle);
+  s.set(3, 3, c.sparkle);
+  s.set(2, 3, c.light);
+  s.set(4, 3, c.light);
+  s.set(3, 2, c.light);
+  s.set(3, 4, c.light);
+}
+
 const PAINTERS = {
   grazer_fleece: paintGrazerFleece,
   glow_dust: paintGlowDust,
+  eel_scale: paintEelScale,
+  cinder_shard: paintCinderShard,
+  frost_crystal: paintFrostCrystal,
 };
 
 // Draw one item picture and return its raw pixels (RGBA, 16 x 16).

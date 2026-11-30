@@ -74,8 +74,9 @@ export class MobGlow {
     }
 
     // The real lights (always there; unused ones are turned down to zero).
+    // (Only if some creature here casts real light: a glow with `light: null` is just a halo.)
     this.lights = [];
-    if (this.types.length) {
+    if (this.types.some((type) => type.glow.light)) {
       for (let i = 0; i < MAX_LIGHTS; i++) {
         const light = new THREE.PointLight(0xffffff, 0, 1, 2); // fades with distance, like real light
         scene.add(light);
@@ -138,7 +139,7 @@ export class MobGlow {
       let best = null;
       let bestDistance = Infinity;
       for (const mob of mobs) {
-        if (!mob.type.glow || used.includes(mob)) continue;
+        if (!mob.type.glow?.light || used.includes(mob)) continue;
         const d = (mob.position.x - camera.position.x) ** 2 + (mob.position.z - camera.position.z) ** 2;
         if (d < bestDistance) {
           bestDistance = d;

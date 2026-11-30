@@ -78,6 +78,9 @@ export class MobRenderer {
     });
 
     // One batch for normal parts, and one for glowing parts (only if it has any).
+    // Swimmers: how many segments the body has (the last one swings the most).
+    this.segmentCount = Math.max(1, ...this.parts.map((part) => part.segment ?? 0));
+
     const glowCount = this.parts.filter((part) => part.glow).length;
     this.mesh = makeBatch(MATERIAL, maxMobs * (this.parts.length - glowCount), scene);
     this.glowMesh = glowCount ? makeBatch(GLOW_MATERIAL, maxMobs * glowCount, scene) : null;
@@ -108,8 +111,19 @@ export class MobRenderer {
         const [x, y, z] = part.at;
         partMatrix.makeScale(w, h, d).setPosition(x, y, z);
         if (part.bone === 'leg') {
-          // Swing from the hip (top of the leg). Group 1 swings the opposite way.
-          rotateXAbout(boneMatrix, part.leg === 0 ? swing : -swing, x, y + h / 2, z);
+          // Swing from the hip (top of the leg, or `hip` if given). Group 1 swings the opposite way.
+          rotateXAbout(boneMatrix, part.leg === 0 ? swing : -swing, x, part.hip ?? y + h / 2, z);
+        } else if (part.bone === 'segment') {
+          // Swimming wave (e.g. the reef eel): each segment sways sideways and
+          // twists a little later than the one in front, so the wave runs down
+          // the body. The head end hardly moves; the tail swings the most.
+          const wave = this.type.wave;
+          const phase = mob.walkPhase - part.segment * wave.spacing;
+          const reach = near ? part.segment / this.segmentCount : 0;
+          // Twist around the segment's own middle (not the creature's), then sway sideways.
+          boneMatrix.makeRotationY(Math.cos(phase) * wave.turn * reach);
+          pivotPoint.set(x, y, z).applyMatrix4(boneMatrix);
+          boneMatrix.setPosition(x - pivotPoint.x + Math.sin(phase) * wave.amplitude * reach, 0, z - pivotPoint.z);
         } else if (part.bone === 'head') {
           const [px, py, pz] = this.type.head.pivot;
           rotateXAbout(boneMatrix, mob.headDip, px, py, pz);
@@ -163,6 +177,8 @@ export function animateMob(mob, dt, moved) {
   mob.moving += (target - mob.moving) * Math.min(1, dt * 8);
   // Legs step in time with the distance actually walked, so feet don't slide.
   mob.walkPhase = (mob.walkPhase + (moved / type.stride) * Math.PI * 2) % (Math.PI * 2);
+  // Swimmers keep gently waving even when they're hovering still.
+  if (type.wave) mob.walkPhase = (mob.walkPhase + dt * type.wave.idleSpeed) % (Math.PI * 2);
   // Head down while grazing, with a little chewing nod. Head up when alert.
   mob.chew += dt * 8;
   let dip = 0;

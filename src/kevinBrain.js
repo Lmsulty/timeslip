@@ -160,6 +160,17 @@ const LINES = {
     'We orbit that thing. Sleep tight.',
   ],
 
+  // The first time you see each planet's creature on a visit (kevinTalk.js).
+  seeReefEel: [
+    'Oh look, a sea noodle. Don\'t touch it, you\'ll only make it sad.',
+  ],
+  seeCinderGolem: [
+    'That\'s a walking pile of hot glass. Leave it alone, and for once in your life, don\'t poke it.',
+  ],
+  seeFrostCrawler: [
+    'Ice spiders. Marvellous. As if this place wasn\'t unwelcoming enough.',
+  ],
+
   // ---- Answers to what you type (the chat's offline brain) ----
 
   greeting: [

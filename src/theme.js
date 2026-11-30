@@ -498,6 +498,29 @@ export const THEME = {
       glow: '#7ff5d8',       // antenna tips, belly and tail tip (these glow)
       light: '#a6ece0',      // colour of the light it casts, its halo and the pool of light under it
     },
+    reefEel: {               // water world: long thin teal eel with a pearly belly
+      body: '#2f9e9a',       // teal
+      back: '#1d6f73',       // darker stripe along its back
+      belly: '#e3efe0',      // pearly underside
+      fin: '#7fd6c8',        // the fin along its back and the tail
+      eyes: '#0b1416',
+    },
+    cinderGolem: {           // lava planet: slow lump of black glass with glowing cracks
+      glass: '#36303e',      // same as the black glass blocks
+      glassDark: '#28232f',  // darker chunks (legs, shoulders)
+      sheen: '#4f4660',      // glassy top of the head and shoulders
+      crack: '#ff7a1e',      // glowing orange cracks (glow), like ember crack blocks
+      core: '#ffd36a',       // white-hot eyes (glow)
+      light: '#ff8a3a',      // colour of its halo and the pool of light under it
+    },
+    frostCrawler: {          // Hoarveil: small many-legged crawler of icy crystal
+      shell: '#a8dcf2',      // pale icy shell
+      shellDark: '#6eaed6',  // its sides and head
+      crystal: '#bff6ff',    // crystal spikes on its back (glow), like crystal ice
+      legs: '#5d8fc0',
+      eyes: '#0b1a2e',
+      light: '#7fd8ff',      // colour of its halo and the pool of light under it
+    },
     kevin: {                 // the player's robot companion (kevin.js), brushed blue-grey metal
       body: '#7d8ea3',
       panel: '#4b5868',      // the panel on his chest
@@ -561,6 +584,27 @@ export const THEME = {
       dark: '#2a8a7a',
       sparkle: '#f2fffb',
       outline: '#123d38',
+    },
+    eelScale: {              // a shiny teal scale from the reef eel, with a pearly edge
+      base: ['#2f9e9a', '#35a8a3', '#2a948f', '#3aafa9'],
+      light: '#9ff0e2',      // shine on the top-left
+      dark: '#1d6e6c',       // shadowed lower edge and ridges
+      rim: '#e9f3e4',        // pearly rim
+      outline: '#0f3836',
+    },
+    cinderShard: {           // a jagged chip of black glass with a glowing orange vein
+      base: ['#36303e', '#3c3644', '#322c3a', '#403a48'],
+      light: '#6a5e7c',      // glassy facet
+      glow: '#ff7a1e',       // the vein
+      core: '#ffd36a',       // white-hot middle of the vein
+      outline: '#120e14',
+    },
+    frostCrystal: {          // a small pale-blue crystal point
+      base: ['#8fe8ff', '#9ef0ff', '#86def8'],
+      light: '#e4fdff',      // bright facet
+      dark: '#4fa8d8',       // shaded facet
+      sparkle: '#ffffff',
+      outline: '#173a5a',
     },
   },
 

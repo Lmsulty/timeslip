@@ -44,7 +44,6 @@ export const BRAINS = {
 
     update(mob, game, dt) {
       mob.timer -= dt;
-      const type = mob.type;
 
       if (mob.state === 'flee') {
         // Keep running directly away from whatever scared it. If a wall is in
@@ -59,15 +58,7 @@ export const BRAINS = {
       if (mob.timer <= 0) pickNext(mob, game);
 
       // Strayed too far from the herd? Head back towards the others.
-      if (mob.state === 'wander') {
-        const centre = herdCentre(mob);
-        if (centre) {
-          const away = Math.hypot(centre.x - mob.position.x, centre.z - mob.position.z);
-          if (away > type.stayWithin) {
-            mob.goal = angleTowards(mob.position.x, mob.position.z, centre.x, centre.z);
-          }
-        }
-      }
+      if (mob.state === 'wander') headBackToHerd(mob);
     },
 
     onBlocked(mob, game) {
@@ -133,6 +124,9 @@ export const BRAINS = {
 
       // Otherwise it goes about its business.
       if (mob.state === 'watch' || mob.state === 'flee' || mob.timer <= 0) pickNext(mob, game);
+
+      // Creatures that live in groups (stayWithin) drift back towards the others.
+      if (type.stayWithin && mob.state === 'wander') headBackToHerd(mob);
     },
 
     onBlocked(mob, game) {
@@ -141,6 +135,54 @@ export const BRAINS = {
 
     onHit(mob, game, from) {
       startFleeing(mob, game, from);
+    },
+  },
+
+  // ---- Neutral: ignores the player, until hit. Then it turns on them and
+  //      shoves them away (no damage), glares for a bit, and calms down. ----
+  // Settings: type.shove in mobTypes.js.
+  neutral: {
+    start(mob, game) {
+      mob.goal = game.random() * Math.PI * 2;
+      pickNext(mob, game);
+    },
+
+    update(mob, game, dt) {
+      mob.timer -= dt;
+      const shove = mob.type.shove;
+      const p = game.player.position;
+
+      if (mob.state === 'windup' || mob.state === 'grumpy') {
+        // Face the player, standing its ground.
+        mob.goal = angleTowards(mob.position.x, mob.position.z, p.x, p.z);
+        mob.speed = 0;
+        if (mob.timer > 0) return;
+        if (mob.state === 'windup') {
+          // Shove them, if they're still in reach.
+          const dx = p.x - mob.position.x;
+          const dz = p.z - mob.position.z;
+          if (Math.hypot(dx, dz) <= shove.reach) game.player.shove(dx, dz, shove.speed, shove.up);
+          mob.state = 'grumpy';
+          mob.timer = shove.grumpyTime;
+          return;
+        }
+        pickNext(mob, game); // calmed down
+        return;
+      }
+
+      if (mob.timer <= 0) pickNext(mob, game);
+    },
+
+    onBlocked(mob, game) {
+      if (mob.state === 'wander') BRAINS.herd.onBlocked(mob, game);
+    },
+
+    onHit(mob, game) {
+      mob.state = 'windup';
+      mob.timer = mob.type.shove.windup;
+      mob.speed = 0;
+      mob.alert = false;
+      mob.fleeing = false;
     },
   },
 };
@@ -183,6 +225,16 @@ function startFleeing(mob, game, from, time = between(mob.type.fleeTime, game.ra
   mob.fear = { x: from.x, z: from.z };
   mob.dodge = 0;
   mob.dodgeTimer = 0;
+}
+
+// Strayed further than type.stayWithin from the rest of its herd? Turn back towards them.
+function headBackToHerd(mob) {
+  const centre = herdCentre(mob);
+  if (!centre) return;
+  const away = Math.hypot(centre.x - mob.position.x, centre.z - mob.position.z);
+  if (away > mob.type.stayWithin) {
+    mob.goal = angleTowards(mob.position.x, mob.position.z, centre.x, centre.z);
+  }
 }
 
 // The middle of the rest of this creature's herd (null if it's alone).
