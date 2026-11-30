@@ -171,6 +171,11 @@ const LINES = {
     'Ice spiders. Marvellous. As if this place wasn\'t unwelcoming enough.',
   ],
 
+  // The first Time anchor you ever craft (kevinTalk.js).
+  timeAnchor: [
+    'A Time anchor. Proof you\'ve been everywhere and poked everything. I\'ll alert the museum.',
+  ],
+
   // ---- Answers to what you type (the chat's offline brain) ----
 
   greeting: [

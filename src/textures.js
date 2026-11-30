@@ -509,6 +509,116 @@ function paintCloudIce(t, rand) {
   for (let i = 0; i < 4; i++) t.set(Math.floor(rand() * TILE), Math.floor(rand() * TILE), c.frost);
 }
 
+function paintPearlTile(t, rand) {
+  // Four teal tiles with pearly grout between them. Each tile is lit on its
+  // top-left and shaded on its bottom-right, with a little sparkle.
+  const c = C.pearlTile;
+  for (let y = 0; y < TILE; y++) {
+    for (let x = 0; x < TILE; x++) {
+      const tx = x % 8; // position inside its tile (tiles are 8 x 8, grout on row/column 0)
+      const ty = y % 8;
+      let color;
+      if (tx === 0 && ty === 0) color = c.groutShade; // where the grout lines cross
+      else if (tx === 0 || ty === 0) color = c.grout;
+      else if (tx === 7 || ty === 7) color = c.tileDark;
+      else if (tx + ty <= 4) color = c.tileLight;
+      else color = pick(rand, c.tile);
+      t.set(x, y, color);
+    }
+  }
+  // A sparkle on two of the tiles.
+  t.set(2, 2, c.sparkle);
+  t.set(10, 10, c.sparkle);
+}
+
+function paintEmberLamp(t, rand) {
+  // A heavy black glass frame round a molten core: orange glow, a hotter
+  // ring, and a white-hot middle. No cross through it (unlike the glow lamp),
+  // so it reads as one big bright light.
+  const c = C.emberLamp;
+  for (let y = 0; y < TILE; y++) {
+    for (let x = 0; x < TILE; x++) {
+      const edge = x === 0 || y === 0 || x === TILE - 1 || y === TILE - 1;
+      const innerEdge = x === 1 || y === 1 || x === TILE - 2 || y === TILE - 2;
+      const corner = (x < 3 || x > TILE - 4) && (y < 3 || y > TILE - 4);
+      let color;
+      if (edge || corner) color = c.frame;
+      else if (innerEdge) color = c.frameLight;
+      else {
+        const d = Math.hypot(x - 7.5, y - 7.5);
+        color = d < 2.6 ? c.core : d < 4.4 ? c.hot : pick(rand, c.glow);
+      }
+      t.set(x, y, color);
+    }
+  }
+}
+
+function paintFrostGlass(t, rand) {
+  // A see-through window (drawn like crystal ice: each pixel has its own
+  // see-through-ness) with a pale rim, etched frost fronds curling in from all
+  // four corners, an etched diamond in the middle, a faint blue tint over the
+  // clear parts, and sparkles. Much more detailed than plain glass.
+  const c = C.frostGlass;
+  const corners = [[1, 1], [14, 1], [1, 14], [14, 14]];
+  for (let y = 0; y < TILE; y++) {
+    for (let x = 0; x < TILE; x++) {
+      if (x === 0 || y === 0) { t.set(x, y, c.rim, 240); continue; }
+      if (x === TILE - 1 || y === TILE - 1) { t.set(x, y, c.rimShade, 240); continue; }
+      // Etched frost: curly fronds growing in from the nearest corner.
+      let d = Infinity, cx = 0, cy = 0;
+      for (const [px, py] of corners) {
+        const dd = Math.hypot(x - px, y - py);
+        if (dd < d) { d = dd; cx = px; cy = py; }
+      }
+      const curl = Math.sin(d * 1.7 + Math.atan2(y - cy, x - cx) * 4);
+      // The etched diamond in the middle.
+      const diamond = Math.abs(x - 7.5) + Math.abs(y - 7.5);
+      if (d < 5.5 && curl > 0.35) t.set(x, y, c.frost, 230 - Math.round(d * 14));
+      else if (diamond > 3.6 && diamond < 4.6) t.set(x, y, c.frost, 170);
+      else t.set(x, y, c.pane, 55); // nearly clear, faintly blue
+    }
+  }
+  // Sparkles: a bright star in the middle of the diamond, and a few glints.
+  t.set(7, 7, c.sparkle, 255);
+  t.set(8, 8, c.sparkle, 255);
+  t.set(7, 8, c.frost, 220);
+  t.set(8, 7, c.frost, 220);
+  for (let i = 0; i < 4; i++) t.set(2 + Math.floor(rand() * 12), 2 + Math.floor(rand() * 12), c.sparkle, 255);
+}
+
+function paintTimeAnchor(t, rand) {
+  // A deep violet-black block with a bright core, in a ring split into three
+  // colours, one for each planet you had to visit (teal, orange, ice blue).
+  // Faint runes sit in the corners.
+  const c = C.timeAnchor;
+  for (let y = 0; y < TILE; y++) {
+    for (let x = 0; x < TILE; x++) {
+      const edge = x === 0 || y === 0 || x === TILE - 1 || y === TILE - 1;
+      const dx = x - 7.5;
+      const dy = y - 7.5;
+      const d = Math.hypot(dx, dy);
+      let color = pick(rand, c.base);
+      if (edge) color = c.frame;
+      else if (d < 1.8) color = c.core;
+      else if (d < 2.9) color = c.coreGlow;
+      else if (d > 4.3 && d < 5.9) {
+        // Which third of the ring: split by angle, with a dark gap between thirds.
+        const turn = (Math.atan2(dy, dx) / (Math.PI * 2) + 1.25) % 1; // 0 at the top, going round
+        const third = Math.floor(turn * 3);
+        const gap = Math.abs((turn * 3) % 1 - 0.5) > 0.44;
+        if (!gap) color = [c.water, c.lava, c.ice][third];
+      }
+      t.set(x, y, color);
+    }
+  }
+  // Runes: tiny marks in each corner.
+  for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) {
+    t.set(x, y, c.rune);
+    t.set(x + (x < 8 ? 1 : -1), y, c.rune);
+    t.set(x, y + (y < 8 ? 1 : -1), c.rune);
+  }
+}
+
 const PAINTERS = {
   grass_top: paintGrassTop,
   grass_side: paintGrassSide,
@@ -532,6 +642,10 @@ const PAINTERS = {
   packed_ice: paintPackedIce,
   crystal_ice: paintCrystalIce,
   cloud_ice: paintCloudIce,
+  pearl_tile: paintPearlTile,
+  ember_lamp: paintEmberLamp,
+  frost_glass: paintFrostGlass,
+  time_anchor: paintTimeAnchor,
 };
 const TILE_NAMES = Object.keys(PAINTERS);
 

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BLOCK, isSolidId } from './blocks.js';
 import { THEME } from './theme.js';
 import { Terrain } from './terrain.js';
-import { buildChunkMesh, disposeChunkMesh, LIGHT_SPREAD } from './chunkMesh.js';
+import { buildChunkMesh, disposeChunkMesh, LIGHT_SPREAD, hasOwnLight, ownLightReach } from './chunkMesh.js';
 
 // ---- World size settings ----
 export const CHUNK_SIZE = 16;    // chunk width and depth, in blocks
@@ -31,6 +31,10 @@ class Chunk {
     this.cz = cz;
     this.blocks = new Uint8Array(CHUNK_SIZE * CHUNK_SIZE * WORLD_HEIGHT);
     this.mesh = null; // null = block data exists but it isn't drawn
+    // How many blocks with their own light (e.g. ember lamps) are in it.
+    // Only the player places those, so only setBlock and saved edits change this.
+    // chunkMesh.js looks further around chunks near one (their light reaches further).
+    this.lightBlocks = 0;
   }
 
   index(x, y, z) {
@@ -202,6 +206,9 @@ export class World {
     const lz = z - cz * CHUNK_SIZE;
     if (chunk.get(lx, y, lz) === id) return false;
     if (chunk.get(lx, y, lz) === BLOCK.SHIP_HULL) return false; // the spaceship: nothing changes it
+    const old = chunk.get(lx, y, lz);
+    if (hasOwnLight(old)) chunk.lightBlocks--;
+    if (hasOwnLight(id)) chunk.lightBlocks++;
     chunk.set(lx, y, lz, id);
     this.editStore.record(this.chunkKey(cx, cz), lx, y, lz, id, this.terrain.blockAt(x, y, z));
 
@@ -212,10 +219,12 @@ export class World {
     // faces right on the edge, and sunlight that spreads up to LIGHT_SPREAD
     // blocks. Those neighbours (diagonals too) get redrawn over the next few
     // frames instead of all at once, so breaking a block never causes a hitch.
-    const nearWest = lx < LIGHT_SPREAD;
-    const nearEast = lx >= CHUNK_SIZE - LIGHT_SPREAD;
-    const nearNorth = lz < LIGHT_SPREAD;
-    const nearSouth = lz >= CHUNK_SIZE - LIGHT_SPREAD;
+    // Blocks with their own light (e.g. the ember lamp) can reach further.
+    const reach = Math.max(LIGHT_SPREAD, ownLightReach(old), ownLightReach(id));
+    const nearWest = lx < reach;
+    const nearEast = lx >= CHUNK_SIZE - reach;
+    const nearNorth = lz < reach;
+    const nearSouth = lz >= CHUNK_SIZE - reach;
     for (let dx = -1; dx <= 1; dx++) {
       for (let dz = -1; dz <= 1; dz++) {
         if (dx === 0 && dz === 0) continue;
@@ -287,6 +296,7 @@ export class World {
       for (const [pos, id] of edits) {
         const [lx, y, lz] = pos.split(',').map(Number);
         chunk.set(lx, y, lz, id);
+        if (hasOwnLight(id)) chunk.lightBlocks++;
       }
     }
     // The spaceship's invisible hull, last, so nothing can end up inside it.

@@ -29,6 +29,11 @@ export const BLOCK = {
   PACKED_ICE: 18,
   CRYSTAL_ICE: 19,
   CLOUD_ICE: 20,  // the frozen cloud shelves floating high above the ground
+  // Crafted from the planets' creature drops (see recipes.js):
+  PEARL_TILE: 21,
+  EMBER_LAMP: 22,
+  FROST_GLASS: 23,
+  TIME_ANCHOR: 24,
 };
 
 // Indexed by block id.
@@ -45,6 +50,9 @@ export const BLOCK = {
 // - breakable:  can the player break it? (missing = yes)
 // - drops:      which block you collect when you break it (missing = the block itself)
 // - emitsLight: lights up dark places around it, like caves (missing = no)
+// - light:      its own spilled light (a name in THEME.blockLights: colour,
+//               strength, reach). Works on every planet, unlike the planet-wide
+//               THEME.glowLight. Needs emitsLight too. (missing = none)
 // - liquid:     you walk (wade) through it, and it fills holes you dig next to
 //               it below sea level. It can't be carried or placed. (missing = no)
 // - textures:   which tile in the atlas (textures.js) each face uses: top, side, bottom.
@@ -158,6 +166,32 @@ export const BLOCK_TYPES = [
     // underneath doesn't go cave-dark.
     id: BLOCK.CLOUD_ICE, name: 'cloud ice', solid: true, opaque: true, renderType: 'opaque', blocksLight: false,
     textures: { top: 'cloud_ice', side: 'cloud_ice', bottom: 'cloud_ice' },
+  },
+  {
+    // Shiny teal tiles with pearly grout, made from eel scales.
+    id: BLOCK.PEARL_TILE, name: 'pearl tile', solid: true, opaque: true, renderType: 'opaque', blocksLight: true,
+    textures: { top: 'pearl_tile', side: 'pearl_tile', bottom: 'pearl_tile' },
+  },
+  {
+    // The upgrade to the glow lamp, made from cinder shards: brighter, and
+    // casts warm orange light much further (THEME.blockLights.emberLamp).
+    id: BLOCK.EMBER_LAMP, name: 'ember lamp', solid: true, opaque: true, renderType: 'glow', blocksLight: true,
+    emitsLight: true, light: 'emberLamp',
+    textures: { top: 'ember_lamp', side: 'ember_lamp', bottom: 'ember_lamp' },
+  },
+  {
+    // The fancy window, made from frost crystals: see-through with etched
+    // frost, softly lit even at night, with a faint blue glow around it.
+    id: BLOCK.FROST_GLASS, name: 'frost glass', solid: true, opaque: false, renderType: 'crystal', blocksLight: false,
+    emitsLight: true, light: 'frostGlass',
+    textures: { top: 'frost_glass', side: 'frost_glass', bottom: 'frost_glass' },
+  },
+  {
+    // The rarest block: needs a drop from every planet's creature plus glow
+    // dust from home. Just for show (and a soft white-violet glow).
+    id: BLOCK.TIME_ANCHOR, name: 'time anchor', solid: true, opaque: true, renderType: 'glow', blocksLight: true,
+    emitsLight: true, light: 'timeAnchor',
+    textures: { top: 'time_anchor', side: 'time_anchor', bottom: 'time_anchor' },
   },
 ];
 

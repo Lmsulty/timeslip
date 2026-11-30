@@ -622,6 +622,19 @@ export const THEME = {
   //   reach:    how many blocks away it fades to nothing
   glowLight: { color: '#ff7a3a', strength: 0, reach: 6 },
 
+  // Light blocks with their OWN light (crafted from planet creature drops,
+  // see recipes.js). Unlike glowLight above, these work on every planet,
+  // home included, by day and at night. Logic in chunkMesh.js.
+  //   color:     colour of the light it spills onto the blocks around it
+  //   strength:  how bright that light is (the lava planet's cracks are 0.8)
+  //   reach:     how many blocks away it fades to nothing (at most 10)
+  //   caveReach: how far it lights up dark places like caves (the glow lamp: 5)
+  blockLights: {
+    emberLamp:  { color: '#ff8a3a', strength: 1.6, reach: 8, caveReach: 8 }, // the bright upgrade to the glow lamp
+    frostGlass: { color: '#7fd8ff', strength: 0.6, reach: 3, caveReach: 5 }, // a soft blue window glow
+    timeAnchor: { color: '#d6c8ff', strength: 1.0, reach: 6, caveReach: 6 }, // pale white-violet
+  },
+
   // How see-through water is (0 = invisible, 1 = solid colour).
   waterOpacity: 0.7,
 
@@ -782,6 +795,39 @@ export const THEME = {
       base: ['#2fb3a6', '#33bbad', '#2aa99d', '#36c0b2'],
       ripple: '#6fe0d2',   // lighter wavy lines
       deep: '#23978c',     // darker patches between ripples
+    },
+    // ---- Crafted from planet creature drops (see recipes.js) ----
+    pearlTile: {           // shiny teal tiles with pearly grout (eel scales)
+      tile: ['#2f9e9a', '#33a6a1', '#2b9692', '#37ada7'],
+      tileLight: '#7fd6c8', // shine across the top-left of each tile
+      tileDark: '#1f7471',  // shaded lower-right edge of each tile
+      grout: '#e9f1e6',     // pearly lines between the tiles
+      groutShade: '#c4d4cc',
+      sparkle: '#ffffff',
+    },
+    emberLamp: {           // black glass frame round a molten orange core (always lit)
+      frame: '#28232f',    // dark outer frame, like black glass
+      frameLight: '#4f4660', // glassy inner edge
+      glow: ['#ff7a1e', '#ff8a2a', '#f26a16'],
+      hot: '#ffb347',      // brighter ring round the middle
+      core: '#fff1c0',     // white-hot centre
+    },
+    frostGlass: {          // see-through window with etched frost (always softly lit)
+      rim: '#e4fbff',      // pale rim round the edge
+      rimShade: '#9fd8f0', // bottom and right of the rim
+      frost: '#d8f6ff',    // the etched frost swirls in the corners
+      pane: '#bff0ff',     // faint blue tint across the clear middle
+      sparkle: '#ffffff',
+    },
+    timeAnchor: {          // the rarest block: a bright core in a ring of the three planets' colours
+      base: ['#1a1630', '#1e1a36', '#16132a'], // deep violet-black
+      frame: '#3a3260',
+      rune: '#6e62a8',     // faint runes in the corners
+      water: '#4fe0d0',    // teal third of the ring (water world)
+      lava: '#ff8a2a',     // orange third (lava planet)
+      ice: '#a8e8ff',      // ice-blue third (Hoarveil)
+      core: '#ffffff',     // the bright core
+      coreGlow: '#e4d8ff',
     },
   },
 

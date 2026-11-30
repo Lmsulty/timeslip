@@ -22,4 +22,10 @@ export const RECIPES = [
   { makes: 'glow lamp', count: 1, needs: { planks: 2, 'stone bricks': 1, leaves: 4 } },
   { makes: 'glow lamp', count: 1, needs: { planks: 2, 'stone bricks': 1, 'glow dust': 1 } }, // glow dust instead of leaves
   { makes: 'felt block', count: 1, needs: { 'grazer fleece': 2 } },
+  // From the planets' creature drops:
+  { makes: 'pearl tile', count: 4, needs: { 'eel scale': 1, sand: 4 } },
+  { makes: 'ember lamp', count: 1, needs: { 'cinder shard': 1, 'black glass': 2 } },
+  { makes: 'frost glass', count: 2, needs: { 'frost crystal': 1, glass: 2 } },
+  // The rarest thing in the game: one drop from each planet, plus glow dust from home.
+  { makes: 'time anchor', count: 1, needs: { 'eel scale': 1, 'cinder shard': 1, 'frost crystal': 1, 'glow dust': 1 } },
 ];

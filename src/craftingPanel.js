@@ -20,6 +20,7 @@ export class CraftingPanel {
   constructor(list, inventory) {
     this.list = list;
     this.inventory = inventory;
+    this.onCraft = null; // called with (block or item id, how many times) after crafting something
   }
 
   // Rebuild the cards so they match what's in the inventory now.
@@ -73,7 +74,8 @@ export class CraftingPanel {
 
     card.append(icon, info);
     card.addEventListener('click', (e) => {
-      craft(this.inventory, recipe, e.shiftKey ? CRAFT_ALL_LIMIT : 1);
+      const times = craft(this.inventory, recipe, e.shiftKey ? CRAFT_ALL_LIMIT : 1);
+      if (times > 0) this.onCraft?.(recipe.makes, times);
       // The inventory change redraws the whole screen, including this list.
     });
     return card;

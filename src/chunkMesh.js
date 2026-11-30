@@ -15,38 +15,79 @@ import { bendMaterial } from './curve.js';
 //   3. Blocks that give off light (like the glow lamp) light up the air
 //      around them the same way, fading over LIGHT_SPREAD blocks.
 //   4. Each face is tinted by the light in the air just in front of it.
-//   5. Glowing blocks can also spill a warm glow onto the blocks around them
-//      (THEME.glowLight). Unlike sunlight, it shows even in the open and at
-//      night, like the lava planet's cracks lighting up the black glass.
-//      Off at home (strength 0), so nothing changes there.
+//   5. Glowing blocks can also spill a coloured glow onto the blocks around
+//      them. Unlike sunlight, it shows even in the open and at night, like
+//      the lava planet's cracks lighting up the black glass. Two kinds:
+//      - the planet's glow (THEME.glowLight), from its glowing blocks.
+//        Off at home (strength 0).
+//      - blocks with their OWN light (`light` in blocks.js, settings in
+//        THEME.blockLights), e.g. the ember lamp. These work on every planet.
 // This all happens once, when the chunk is built. It costs nothing per frame.
 
 // How many blocks sunlight spreads from open sky before it's fully dark.
 export const LIGHT_SPREAD = 5;
 
-// ---- Glow spilling from glowing blocks (THEME.glowLight) ----
+// ---- Spilled glow from glowing blocks ----
 const GLOW = THEME.glowLight;
-const GLOW_ON = GLOW.strength > 0;
-const GLOW_REACH = GLOW.reach; // blocks until it fades to nothing
+const PLANET_GLOW_ON = GLOW.strength > 0;
+const MAX_SPILL_REACH = 10; // own-light blocks can't reach further than this (keeps chunk building quick)
+
+// Each kind of spilled glow: its colour (already times its strength), and how
+// strong it looks at each glow level. Kind 0 is the planet's glow (if it's on).
+const SPILLS = [];
+const SPILL_OF = new Int8Array(BLOCK_TYPES.length).fill(-1); // block id -> which kind it spills (-1 = none)
+function makeSpill(color, strength, reach) {
+  return {
+    color: new THREE.Color(color).multiplyScalar(strength),
+    reach,
+    // Glow level (0..reach) -> how strong it looks. Squared, so it fades
+    // gently at the edges and is brightest right next to the glowing block.
+    amount: Array.from({ length: reach + 2 }, (_, level) => Math.min(1, level / reach) ** 2),
+  };
+}
+if (PLANET_GLOW_ON) {
+  SPILLS.push(makeSpill(GLOW.color, GLOW.strength, GLOW.reach));
+  BLOCK_TYPES.forEach((t) => { if (t.emitsLight && !t.light) SPILL_OF[t.id] = 0; });
+}
+const OWN_LIGHT = BLOCK_TYPES.map((t) => {
+  if (!t.light) return null;
+  const settings = THEME.blockLights[t.light];
+  if (!settings) throw new Error(`theme.js: no THEME.blockLights.${t.light} for the ${t.name} block`);
+  SPILL_OF[t.id] = SPILLS.length;
+  SPILLS.push(makeSpill(settings.color, settings.strength, Math.min(settings.reach, MAX_SPILL_REACH)));
+  return { reach: Math.min(settings.reach, MAX_SPILL_REACH), caveReach: Math.min(settings.caveReach ?? LIGHT_SPREAD, MAX_SPILL_REACH) };
+});
+
+// How far a block's own light reaches (0 = it has none). world.js uses this
+// to know which neighbouring chunks to redraw when one is placed or broken.
+export function ownLightReach(id) {
+  const own = OWN_LIGHT[id];
+  return own ? Math.max(own.reach, own.caveReach) : 0;
+}
+// Does this block have its own light? (world.js counts them per chunk)
+export function hasOwnLight(id) {
+  return !!OWN_LIGHT[id];
+}
 
 // Look this far into neighbouring chunks, so light at the edges is right.
-const MARGIN = GLOW_ON ? Math.max(LIGHT_SPREAD, GLOW_REACH) : LIGHT_SPREAD;
+// Further (BIG_MARGIN) only for chunks with own-light blocks close by, so
+// everywhere else costs exactly what it always did.
+const MARGIN = PLANET_GLOW_ON ? Math.max(LIGHT_SPREAD, GLOW.reach) : LIGHT_SPREAD;
+const BIG_MARGIN = Math.max(MARGIN, ...BLOCK_TYPES.map((t) => ownLightReach(t.id)));
 
-// Add the spilled glow to a material: each corner of a face carries how much
-// glow reaches it (0..1, the "glowLevel" attribute), and the material adds
-// that much warm light on top of the sun and sky, so it shows even at night.
-// Dark blocks get a little extra, so black glass still catches the glow.
+// Add the spilled glow to a material: each corner of a face carries the
+// colour of the glow that reaches it (the "glowColor" attribute), and the
+// material adds that light on top of the sun and sky, so it shows even at
+// night. Dark blocks get a little extra, so black glass still catches the glow.
 function addGlowLight(material) {
   const bend = material.onBeforeCompile;
-  const color = new THREE.Color(GLOW.color).multiplyScalar(GLOW.strength);
   material.onBeforeCompile = (shader, renderer) => {
     bend(shader, renderer);
-    shader.uniforms.uGlowColor = { value: color };
-    shader.vertexShader = 'attribute float glowLevel;\nvarying float vGlowLevel;\n' + shader.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGlowLevel = glowLevel;');
-    shader.fragmentShader = 'uniform vec3 uGlowColor;\nvarying float vGlowLevel;\n' + shader.fragmentShader
+    shader.vertexShader = 'attribute vec3 glowColor;\nvarying vec3 vGlowColor;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGlowColor = glowColor;');
+    shader.fragmentShader = 'varying vec3 vGlowColor;\n' + shader.fragmentShader
       .replace('#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uGlowColor * vGlowLevel * (diffuseColor.rgb + 0.04);');
+        '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vGlowColor * (diffuseColor.rgb + 0.04);');
   };
   // Tell Three.js this shader differs from a plain bent one.
   material.customProgramCacheKey = () => 'bend-glowlight';
@@ -72,7 +113,7 @@ function sampleInsideFaces(material) {
 
 // ---- Materials (shared by every chunk) ----
 const atlas = createAtlasTexture();
-const MATERIALS = {
+const makeMaterials = () => ({
   // Normal blocks: every pixel solid. vertexColors = use the per-face light tint.
   // All three are bent so the world looks like the inside of a cylinder (curve.js).
   opaque: bendMaterial(new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true })),
@@ -94,10 +135,15 @@ const MATERIALS = {
   crystal: bendMaterial(new THREE.MeshBasicMaterial({
     map: atlas, vertexColors: true, transparent: true, depthWrite: false, alphaTest: 0.02,
   })),
-};
+});
+const MATERIALS = makeMaterials();
 Object.values(MATERIALS).forEach(sampleInsideFaces);
-// Blocks lit by the sun and sky also catch spilled glow (if it's on for this planet).
-if (GLOW_ON) [MATERIALS.opaque, MATERIALS.cutout, MATERIALS.water].forEach(addGlowLight);
+// The same, for chunks that have spilled glow on them: blocks lit by the sun
+// and sky also catch the glow. (Glowing blocks and crystal are always fully
+// bright, so they don't need it.)
+const LIT_MATERIALS = makeMaterials();
+Object.values(LIT_MATERIALS).forEach(sampleInsideFaces);
+[LIT_MATERIALS.opaque, LIT_MATERIALS.cutout, LIT_MATERIALS.water].forEach(addGlowLight);
 
 // ---- Brightness for each light level ----
 // Level 0 = THEME.caveLight (darkest), level LIGHT_SPREAD = full brightness.
@@ -111,10 +157,10 @@ const BRIGHTNESS = (() => {
     );
     levels.push([color.r, color.g, color.b]);
   }
-  // Glowing blocks themselves are one level above full (see computeLight).
-  // You can see a face through a see-through glowing block (crystal ice), so
-  // that level is full brightness too.
-  levels.push(levels[LIGHT_SPREAD]);
+  // Glowing blocks themselves are one level above full (see computeLight),
+  // and bright ones (caveReach) more. You can see a face through a see-through
+  // glowing block (crystal ice), so those levels are full brightness too.
+  while (levels.length <= BIG_MARGIN + 1) levels.push(levels[LIGHT_SPREAD]);
   return levels;
 })();
 
@@ -122,6 +168,11 @@ const BRIGHTNESS = (() => {
 const IS_OPAQUE = Uint8Array.from(BLOCK_TYPES, (t) => (t.opaque ? 1 : 0));
 const BLOCKS_LIGHT = Uint8Array.from(BLOCK_TYPES, (t) => (t.blocksLight ? 1 : 0));
 const EMITS_LIGHT = Uint8Array.from(BLOCK_TYPES, (t) => (t.emitsLight ? 1 : 0));
+// The light level a glowing block starts at: one above open sky for most,
+// more for blocks whose own light reaches further into caves (caveReach).
+const BASE_EMIT = LIGHT_SPREAD + 1;
+const EMIT_LEVEL = Uint8Array.from(BLOCK_TYPES, (t) =>
+  !t.emitsLight ? 0 : Math.max(BASE_EMIT, (OWN_LIGHT[t.id]?.caveReach ?? 0) + 1));
 
 // ---- The 6 faces of a block ----
 // For each face:
@@ -155,6 +206,7 @@ const FACE_UVS = BLOCK_TYPES.map((type) =>
 const AO_ON = THEME.ambientOcclusion > 0;
 const AO_BRIGHTNESS = [0, 1, 2, 3].map((level) => 1 - (THEME.ambientOcclusion * (3 - level)) / 3);
 const NO_SHADE = [3, 3, 3, 3];
+const NO_GLOW = [0, 0, 0];
 
 // For each face and each of its 4 corners: the 3 blocks (as [dx, dy, dz]
 // from the block) that can shade that corner.
@@ -186,7 +238,7 @@ class FaceList {
   constructor() {
     this.capacity = 0;
     this.grow(START_FACES);
-    this.faces = 0;
+    this.reset();
   }
 
   // Make room for `faces` faces, keeping what's already written.
@@ -199,7 +251,7 @@ class FaceList {
     this.positions = keep(this.positions, Float32Array, 12); // 4 corners x (x, y, z)
     this.normals = keep(this.normals, Float32Array, 12);
     this.colors = keep(this.colors, Float32Array, 12);
-    this.glows = keep(this.glows, Float32Array, 4);          // 4 corners x spilled glow
+    this.glows = keep(this.glows, Float32Array, 12);         // 4 corners x spilled glow colour (r, g, b)
     this.uvs = keep(this.uvs, Float32Array, 8);              // 4 corners x (u, v)
     this.indices = keep(this.indices, Uint32Array, 6);       // 2 triangles x 3 corners
     this.capacity = faces;
@@ -208,12 +260,15 @@ class FaceList {
   // Start again for the next chunk (keeps the memory).
   reset() {
     this.faces = 0;
+    this.hasGlow = false; // any spilled glow on these faces? (then it uses the lit material)
   }
 
   // [r, g, b] = the light tint. ao = shade level (0-3) for each of the 4 corners.
-  // glow = how much spilled glow reaches this face (0..1, see THEME.glowLight).
-  addFace(x, y, z, face, uv, [r, g, b], ao = NO_SHADE, glow = 0) {
+  // glow = the colour of the spilled glow that reaches this face ([r, g, b], or null for none).
+  addFace(x, y, z, face, uv, [r, g, b], ao = NO_SHADE, glow = null) {
     if (this.faces === this.capacity) this.grow(this.capacity * 2);
+    if (glow) this.hasGlow = true;
+    const [gr, gg, gb] = glow ?? NO_GLOW;
     const n = this.faces++;
     const first = n * 4; // index of this face's first corner
     let p = n * 12;
@@ -229,7 +284,9 @@ class FaceList {
       this.colors[p] = r * shade;
       this.colors[p + 1] = g * shade;
       this.colors[p + 2] = b * shade;
-      this.glows[first + k] = glow;
+      this.glows[p] = gr;
+      this.glows[p + 1] = gg;
+      this.glows[p + 2] = gb;
     }
     // Corners are bottom-left, bottom-right, top-left, top-right.
     const t = n * 8;
@@ -262,7 +319,7 @@ class FaceList {
     geometry.setAttribute('normal', new THREE.BufferAttribute(this.normals.slice(0, n * 12), 3));
     geometry.setAttribute('uv', new THREE.BufferAttribute(this.uvs.slice(0, n * 8), 2));
     geometry.setAttribute('color', new THREE.BufferAttribute(this.colors.slice(0, n * 12), 3));
-    if (GLOW_ON) geometry.setAttribute('glowLevel', new THREE.BufferAttribute(this.glows.slice(0, n * 4), 1));
+    if (this.hasGlow) geometry.setAttribute('glowColor', new THREE.BufferAttribute(this.glows.slice(0, n * 12), 3));
     // Corner numbers fit in the smaller 16-bit kind unless a chunk has over 16,383 faces.
     const indices = n * 4 <= 65536 ? Uint16Array.from(this.indices.subarray(0, n * 6)) : this.indices.slice(0, n * 6);
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
@@ -277,18 +334,26 @@ const LISTS = { opaque: new FaceList(), cutout: new FaceList(), glow: new FaceLi
 // Building a chunk needs a few big temporary arrays. Making new ones every
 // time creates lots of garbage for the browser to clean up (which can cause
 // small hitches), so the same arrays are reused. They grow if ever needed.
-const scratch = { blocks: null, light: null, glow: null, queue: null, skyTop: null };
+const scratch = { blocks: null, light: null, brightLight: null, queue: null, skyTop: null };
 function scratchArray(name, Type, length) {
   if (!scratch[name] || scratch[name].length < length) scratch[name] = new Type(length);
   return scratch[name];
 }
 
-// ---- Step 1: copy the chunk plus a MARGIN-wide border into one box ----
-// The "region" is (16 + 2*MARGIN) x worldHeight x (16 + 2*MARGIN) blocks, centred
+// ---- Step 1: copy the chunk plus a border into one box ----
+// The "region" is (16 + 2*margin) x worldHeight x (16 + 2*margin) blocks, centred
 // on the chunk. Reading from one flat array is much faster than asking the
-// world for every single block.
+// world for every single block. The border is MARGIN wide, or BIG_MARGIN if
+// this chunk or one next to it has an own-light block (e.g. an ember lamp),
+// whose light can reach further.
 function copyRegion(world, chunk, chunkSize, worldHeight) {
-  const size = chunkSize + MARGIN * 2;
+  let margin = MARGIN;
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (world.getChunk(chunk.cx + dx, chunk.cz + dz)?.lightBlocks > 0) margin = BIG_MARGIN;
+    }
+  }
+  const size = chunkSize + margin * 2;
   const layer = size * size;
   const blocks = scratchArray('blocks', Uint8Array, layer * worldHeight);
   blocks.fill(0, 0, layer * worldHeight); // 0 = air (also for unloaded chunks)
@@ -302,8 +367,8 @@ function copyRegion(world, chunk, chunkSize, worldHeight) {
 
   for (let rz = 0; rz < size; rz++) {
     for (let rx = 0; rx < size; rx++) {
-      const lx = rx - MARGIN; // position relative to this chunk (can be negative)
-      const lz = rz - MARGIN;
+      const lx = rx - margin; // position relative to this chunk (can be negative)
+      const lz = rz - margin;
       const dx = lx < 0 ? -1 : lx >= chunkSize ? 1 : 0;
       const dz = lz < 0 ? -1 : lz >= chunkSize ? 1 : 0;
       const source = around[(dz + 1) * 3 + (dx + 1)];
@@ -315,11 +380,12 @@ function copyRegion(world, chunk, chunkSize, worldHeight) {
       }
     }
   }
-  return { blocks, size, layer };
+  return { blocks, size, layer, margin };
 }
 
 // ---- Step 2: work out sunlight for every air block in the region ----
 function computeLight({ blocks, size, layer }, worldHeight) {
+  const region = { blocks, size, layer };
   const total = layer * worldHeight;
   const light = scratchArray('light', Uint8Array, total);
   light.fill(0, 0, total);
@@ -336,16 +402,25 @@ function computeLight({ blocks, size, layer }, worldHeight) {
   }
 
   const queue = scratchArray('queue', Int32Array, total);
-  let head = 0;
   let tail = 0;
 
   // 2b. Glowing blocks (e.g. the glow lamp) spread light too. Each one counts
   //     as one level brighter than open sky, so the air touching it gets full
   //     light. They go in the queue FIRST: brightest first means every air
   //     block gets its final light the first time it's reached.
+  //     Brighter ones (e.g. the ember lamp) are spread separately afterwards
+  //     (2e), and so are the kinds of spilled glow found here.
+  const brightLevels = [];   // start levels of the brighter glowing blocks found
+  const spillsFound = [];    // which kinds of spilled glow are here (SPILLS index -> true)
   for (let i = 0; i < total; i++) {
-    if (EMITS_LIGHT[blocks[i]]) {
-      light[i] = LIGHT_SPREAD + 1;
+    const id = blocks[i];
+    if (EMITS_LIGHT[id]) {
+      if (SPILL_OF[id] >= 0) spillsFound[SPILL_OF[id]] = true;
+      if (EMIT_LEVEL[id] !== BASE_EMIT) {
+        if (!brightLevels.includes(EMIT_LEVEL[id])) brightLevels.push(EMIT_LEVEL[id]);
+        continue;
+      }
+      light[i] = BASE_EMIT;
       queue[tail++] = i;
     }
   }
@@ -366,17 +441,43 @@ function computeLight({ blocks, size, layer }, worldHeight) {
   }
 
   // 2d. Spread: each step into open air (or leaves, or glass) is one level dimmer.
+  spread(region, worldHeight, light, queue, tail);
+
+  // 2e. Brighter glowing blocks: spread each brightness on its own (so every
+  //     air block is still reached brightest-first), then keep the brighter
+  //     of the two at each spot.
+  for (const level of brightLevels) {
+    const bright = scratchArray('brightLight', Uint8Array, total);
+    bright.fill(0, 0, total);
+    let count = 0;
+    for (let i = 0; i < total; i++) {
+      if (EMIT_LEVEL[blocks[i]] === level) {
+        bright[i] = level;
+        queue[count++] = i;
+      }
+    }
+    spread(region, worldHeight, bright, queue, count);
+    for (let i = 0; i < total; i++) if (bright[i] > light[i]) light[i] = bright[i];
+  }
+  return { light, spillsFound };
+}
+
+// Spread light (or glow) outwards from the cells already in `queue` (the
+// first `tail` entries): each step into a block that doesn't stop light is
+// one level dimmer.
+function spread({ blocks, size, layer }, worldHeight, levels, queue, tail) {
+  let head = 0;
   while (head < tail) {
     const i = queue[head++];
-    const next = light[i] - 1;
+    const next = levels[i] - 1;
     if (next <= 0) continue;
     const y = Math.floor(i / layer);
     const col = i - y * layer;
     const rz = Math.floor(col / size);
     const rx = col - rz * size;
     const tryCell = (j) => {
-      if (light[j] < next && !BLOCKS_LIGHT[blocks[j]]) {
-        light[j] = next;
+      if (levels[j] < next && !BLOCKS_LIGHT[blocks[j]]) {
+        levels[j] = next;
         queue[tail++] = j;
       }
     };
@@ -387,60 +488,55 @@ function computeLight({ blocks, size, layer }, worldHeight) {
     if (y > 0) tryCell(i - layer);
     if (y < worldHeight - 1) tryCell(i + layer);
   }
-  return light;
 }
 
-// ---- Step 2b: spilled glow from glowing blocks (only if THEME.glowLight is on) ----
-// Like sunlight spreading into caves: starts at each glowing block and gets
-// one step dimmer per block of open space, until GLOW_REACH blocks away.
-function computeGlow({ blocks, layer, size }, worldHeight) {
+// ---- Step 2b: spilled glow from glowing blocks ----
+// One kind at a time (e.g. the planet's glow, an ember lamp's). Like sunlight
+// spreading into caves: starts at each glowing block of that kind and gets
+// one step dimmer per block of open space, until its reach.
+function computeSpill(region, worldHeight, kind) {
+  const { blocks, layer } = region;
   const total = layer * worldHeight;
-  const glow = scratchArray('glow', Uint8Array, total);
+  const glow = scratchArray(`spill${kind}`, Uint8Array, total);
   glow.fill(0, 0, total);
   const queue = scratchArray('queue', Int32Array, total);
-  let head = 0;
   let tail = 0;
+  const start = SPILLS[kind].reach + 1;
   for (let i = 0; i < total; i++) {
-    if (EMITS_LIGHT[blocks[i]]) {
-      glow[i] = GLOW_REACH + 1;
+    if (SPILL_OF[blocks[i]] === kind) {
+      glow[i] = start;
       queue[tail++] = i;
     }
   }
-  while (head < tail) {
-    const i = queue[head++];
-    const next = glow[i] - 1;
-    if (next <= 0) continue;
-    const y = Math.floor(i / layer);
-    const col = i - y * layer;
-    const rz = Math.floor(col / size);
-    const rx = col - rz * size;
-    const tryCell = (j) => {
-      if (glow[j] < next && !BLOCKS_LIGHT[blocks[j]]) {
-        glow[j] = next;
-        queue[tail++] = j;
-      }
-    };
-    if (rx > 0) tryCell(i - 1);
-    if (rx < size - 1) tryCell(i + 1);
-    if (rz > 0) tryCell(i - size);
-    if (rz < size - 1) tryCell(i + size);
-    if (y > 0) tryCell(i - layer);
-    if (y < worldHeight - 1) tryCell(i + layer);
-  }
+  spread(region, worldHeight, glow, queue, tail);
   return glow;
 }
-
-// Glow level (0..GLOW_REACH) -> how strong it looks. Squared, so it fades
-// gently at the edges and is brightest right next to the glowing block.
-const GLOW_AMOUNT = Array.from({ length: GLOW_REACH + 2 }, (_, level) =>
-  Math.min(1, level / GLOW_REACH) ** 2);
 
 // ---- Step 3: build the faces ----
 export function buildChunkMesh(world, chunk, chunkSize, worldHeight) {
   const region = copyRegion(world, chunk, chunkSize, worldHeight);
-  const light = computeLight(region, worldHeight);
-  const glow = GLOW_ON ? computeGlow(region, worldHeight) : null;
-  const { blocks, size, layer } = region;
+  const { light, spillsFound } = computeLight(region, worldHeight);
+  // The kinds of spilled glow here, each with its levels in every cell.
+  const spills = [];
+  spillsFound.forEach((found, kind) => {
+    if (found) spills.push({ ...SPILLS[kind], levels: computeSpill(region, worldHeight, kind) });
+  });
+  const glowColor = [0, 0, 0];
+  // The colour of all the spilled glow in cell n added together (null = none).
+  const glowAt = (n) => {
+    let any = false;
+    glowColor[0] = glowColor[1] = glowColor[2] = 0;
+    for (const { levels, amount, color } of spills) {
+      const a = amount[levels[n]];
+      if (!a) continue;
+      any = true;
+      glowColor[0] += color.r * a;
+      glowColor[1] += color.g * a;
+      glowColor[2] += color.b * a;
+    }
+    return any ? glowColor : null;
+  };
+  const { blocks, size, layer, margin } = region;
 
   const ox = chunk.cx * chunkSize; // chunk's position in the world, in blocks
   const oz = chunk.cz * chunkSize;
@@ -451,7 +547,7 @@ export function buildChunkMesh(world, chunk, chunkSize, worldHeight) {
   let maxY = 0;
   for (let lz = 0; lz < chunkSize; lz++) {
     for (let lx = 0; lx < chunkSize; lx++) {
-      const col = (lx + MARGIN) + (lz + MARGIN) * size;
+      const col = (lx + margin) + (lz + margin) * size;
       for (let y = worldHeight - 1; y > maxY; y--) {
         if (blocks[col + y * layer]) { maxY = y; break; }
       }
@@ -475,7 +571,7 @@ export function buildChunkMesh(world, chunk, chunkSize, worldHeight) {
   for (let y = 0; y <= maxY; y++) {
     for (let lz = 0; lz < chunkSize; lz++) {
       for (let lx = 0; lx < chunkSize; lx++) {
-        const i = (lx + MARGIN) + (lz + MARGIN) * size + y * layer;
+        const i = (lx + margin) + (lz + margin) * size + y * layer;
         const id = blocks[i];
         if (id === 0) continue; // air
         const uvs = FACE_UVS[id];
@@ -498,9 +594,12 @@ export function buildChunkMesh(world, chunk, chunkSize, worldHeight) {
           if (blocks[n] === id && !IS_OPAQUE[id]) continue;
           // Tint the face by the light in the air just in front of it.
           const tint = BRIGHTNESS[light[n]];
+          // Spilled glow only shows on blocks lit by the sun (glowing blocks
+          // and crystal are always fully bright anyway).
+          const glow = spills.length && list !== lists.glow && list !== lists.crystal ? glowAt(n) : null;
           // Glowing blocks, water and crystal are never shaded; everything else gets soft corner shadows.
           if (!AO_ON || list === lists.glow || list === lists.water || list === lists.crystal) {
-            list.addFace(ox + lx, y, oz + lz, FACES[f], uvs[f], tint, NO_SHADE, glow ? GLOW_AMOUNT[glow[n]] : 0);
+            list.addFace(ox + lx, y, oz + lz, FACES[f], uvs[f], tint, NO_SHADE, glow);
             continue;
           }
           const steps = aoStep[f];
@@ -512,7 +611,7 @@ export function buildChunkMesh(world, chunk, chunkSize, worldHeight) {
             // Both sides solid = deepest corner, even if the diagonal is open.
             ao[k] = a && b ? 0 : 3 - a - b - solidAt(i, y, steps[j + 2], dys[j + 2]);
           }
-          list.addFace(ox + lx, y, oz + lz, FACES[f], uvs[f], tint, ao, glow ? GLOW_AMOUNT[glow[n]] : 0);
+          list.addFace(ox + lx, y, oz + lz, FACES[f], uvs[f], tint, ao, glow);
         }
       }
     }
@@ -523,7 +622,7 @@ export function buildChunkMesh(world, chunk, chunkSize, worldHeight) {
   const group = new THREE.Group();
   for (const [renderType, list] of Object.entries(lists)) {
     if (list.isEmpty()) continue;
-    const mesh = new THREE.Mesh(list.toGeometry(), MATERIALS[renderType]);
+    const mesh = new THREE.Mesh(list.toGeometry(), (list.hasGlow ? LIT_MATERIALS : MATERIALS)[renderType]);
     // Off-screen checks use the bent positions instead (cullBentChunks in curve.js).
     mesh.frustumCulled = false;
     group.add(mesh);

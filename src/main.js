@@ -26,7 +26,7 @@ import { RenameBox, resetKevinName } from './kevinName.js';
 import { KevinVoice } from './kevinVoice.js';
 import { KevinBubble } from './kevinBubble.js';
 import { KevinCaption } from './kevinCaption.js';
-import { KevinTalk } from './kevinTalk.js';
+import { KevinTalk, forgetAnchorLine } from './kevinTalk.js';
 import { KevinChat } from './kevinChat.js';
 import { KevinBuilder } from './kevinBuild.js';
 import { KevinOrders } from './kevinOrders.js';
@@ -179,6 +179,7 @@ new KevinChat(document.getElementById('kevin-chat'), {
 // ---- Creative mode: press C for unlimited blocks ----
 // ---- Inventory screen: press E or Tab ----
 const inventoryScreen = new InventoryScreen(document.getElementById('inventory'), inventory, player);
+inventoryScreen.craftingPanel.onCraft = (id) => kevinTalk.crafted(id); // Kevin notices your first Time anchor
 
 // ---- Creative mode: press C for unlimited blocks (works in the inventory screen too) ----
 new CreativeToggle(document.getElementById('creative-badge'), inventory,
@@ -257,6 +258,7 @@ document.getElementById('reset-all').addEventListener('click', (e) => {
   inventory.clear();
   timeSlip.clear();
   resetKevinName();       // back to "Kevin"
+  forgetAnchorLine();     // he'll comment on your first Time anchor again
   forgetPlanet();         // the reload starts at home
   location.reload();
 });

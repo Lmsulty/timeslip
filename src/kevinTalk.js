@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { pickLine } from './kevinBrain.js';
 import { speakingTime } from './kevinVoice.js';
+import { BLOCK } from './blocks.js';
 
 // Kevin talking: decides WHEN he says something on his own, and makes him
 // say it (speech bubble + voice + moving mouth, all at once).
@@ -13,6 +14,8 @@ import { speakingTime } from './kevinVoice.js';
 //   - you hit him (more annoyed the more you do it; cuts in if he's talking)
 //   - you first see one of this planet's creatures (once per creature per
 //     visit; waits until he's quiet, never cuts in)
+//   - you craft your very first Time anchor (once ever; waits until you've
+//     closed the inventory and he's quiet, never cuts in)
 //   Only if he's been quiet for QUIET_GAP, and each with its own cooldown too:
 //   - he falls behind and teleports to you
 //   - you fall out of the bottom of the world
@@ -35,8 +38,8 @@ import { speakingTime } from './kevinVoice.js';
 // The overall rule: after he finishes ANY line, he stays quiet for at least
 // this many seconds before saying something on his own (idle remarks, hits,
 // teleports, falls, sunset/sunrise). Hello, being hit, the black hole, the
-// rocket, time slip warnings, first sight of a creature, chat replies and
-// building lines ignore this rule.
+// rocket, time slip warnings, first sight of a creature, the first Time
+// anchor, chat replies and building lines ignore this rule.
 const QUIET_GAP = 60;
 
 const IDLE_CHATTER = true;        // false = no idle remarks at all
@@ -59,6 +62,24 @@ const NIGHT_UNTIL = 6;            // ...and ends (same as mobs.js)
 const MAX_WAIT = 6;               // a line waiting its turn is dropped if it waits longer than this
 const EVENT_MEMORY = 180;         // seconds he remembers recent events for (sent with chat messages)
 const EVENT_COUNT = 5;            // ...and at most this many
+
+// Remembered in the browser once he's said his Time anchor line, so it's
+// only ever said once (forgotten by "Reset everything").
+const ANCHOR_LINE_KEY = 'voxelgame.kevinSaidTimeAnchor';
+function saidAnchorLine() {
+  try {
+    return localStorage.getItem(ANCHOR_LINE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+export function forgetAnchorLine() {
+  try {
+    localStorage.removeItem(ANCHOR_LINE_KEY);
+  } catch (err) {
+    console.warn('Could not reset Kevin\'s Time anchor line:', err);
+  }
+}
 
 const look = new THREE.Vector3();
 const toMob = new THREE.Vector3();
@@ -96,6 +117,13 @@ export class KevinTalk {
     this.mobs = null;        // the creatures (mobs.js), set with watchCreatures()
     this.seenTypes = new Set(); // creature types already remarked on this visit
     this.sightTimer = SIGHT_EVERY;
+    this.anchorLinePending = false; // you crafted your first Time anchor: he'll say so when he can
+  }
+
+  // You crafted something (craftingPanel.js). The first Time anchor ever gets
+  // a line, once you're back playing and he's quiet.
+  crafted(id) {
+    if (id === BLOCK.TIME_ANCHOR && !saidAnchorLine()) this.anchorLinePending = true;
   }
 
   // Let him notice creatures (mobs.js), so he remarks the first time you see each kind.
@@ -260,6 +288,18 @@ export class KevinTalk {
 
     // The first time you see each of this planet's creatures.
     this.checkCreatureSightings(dt, playing);
+
+    // Your first Time anchor (crafted in the inventory, so he waits until you're playing again).
+    if (this.anchorLinePending && playing && !this.speaking && !this.waiting) {
+      this.anchorLinePending = false;
+      try {
+        localStorage.setItem(ANCHOR_LINE_KEY, '1');
+      } catch (err) {
+        console.warn('Could not remember Kevin\'s Time anchor line:', err);
+      }
+      this.note('the player crafted their first Time anchor');
+      this.say(pickLine('timeAnchor'), { interrupt: false });
+    }
 
     // Once in a long while, an idle remark (night has its own). Switch off with IDLE_CHATTER.
     if (IDLE_CHATTER && playing) {
