@@ -9,16 +9,16 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Lmsulty/Minecraft.git"
+    "url": "git+https://github.com/Lmsulty/timeslip.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "bugs": {
-    "url": "https://github.com/Lmsulty/Minecraft/issues"
+    "url": "https://github.com/Lmsulty/timeslip/issues"
   },
-  "homepage": "https://github.com/Lmsulty/Minecraft#readme",
+  "homepage": "https://github.com/Lmsulty/timeslip#readme",
   "dependencies": {
     "simplex-noise": "^4.0.3",
     "three": "^0.187.0"
