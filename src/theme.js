@@ -6,6 +6,8 @@
 //  Interface colours may also use 'rgba(r, g, b, alpha)' for see-through.
 // ==========================================================
 
+import { IS_MULTIPLAYER, multiplayerPlanet } from './mode.js';
+
 export const THEME = {
   // Which planet you're on. Set automatically when the game starts (from the
   // save, see the bottom of this file), so don't change it here.
@@ -980,6 +982,8 @@ export const THEME = {
 export const PLANET_SAVE_KEY = 'voxelgame.planet';
 
 function loadPlanetName() {
+  // Multiplayer: always the room's planet (mode.js), whatever single-player was on.
+  if (IS_MULTIPLAYER) return multiplayerPlanet();
   try {
     const saved = localStorage.getItem(PLANET_SAVE_KEY);
     if (saved && THEME.planets[saved]) return saved;

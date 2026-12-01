@@ -153,7 +153,8 @@
          same box: titleScreen.js switches between them, titleScreen.css styles them. -->
     <div id="overlay">
       <div class="menu-panel">
-        <div class="menu-kicker home-only">SHIP'S LOG · DAY 1</div>
+        <div class="menu-kicker home-only sp-only">SHIP'S LOG · DAY 1</div>
+        <div class="menu-kicker home-only mp-only">MULTIPLAYER · SHARED WORLD</div>
         <div class="menu-kicker pause-only">TIMESLIP</div>
         <h1 class="menu-title home-only">TIMESLIP</h1>
         <h1 class="menu-title menu-title-small pause-only">Paused</h1>
@@ -174,6 +175,17 @@
         <button type="button" class="menu-play" data-play>
           <span class="home-only">▶&nbsp; PLAY</span><span class="pause-only">▶&nbsp; RESUME</span>
         </button>
+
+        <!-- Multiplayer (multiplayerMenu.js). Single-player title screen: pick a
+             name and join. In multiplayer: who's online, and a way back out. -->
+        <div class="menu-mp sp-only home-only">
+          <input id="mp-name" type="text" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Your name in multiplayer">
+          <button type="button" id="mp-join">JOIN MULTIPLAYER</button>
+        </div>
+        <div class="menu-mp mp-only">
+          <span id="mp-status-text">Connecting…</span>
+          <button type="button" id="mp-leave">LEAVE MULTIPLAYER</button>
+        </div>
 
         <div class="menu-sections">
           <section class="menu-section" data-section="controls">

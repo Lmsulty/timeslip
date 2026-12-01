@@ -10,7 +10,9 @@
 const SAVE_DELAY_MS = 1000; // save this long after the last change, not on every click
 
 export class EditStore {
-  constructor(seed, onSaved) {
+  // persist = false: keep changes in memory only, never touching this
+  // browser's saves (multiplayer: its world is saved online instead).
+  constructor(seed, onSaved, { persist = true } = {}) {
     // The seed is part of the name, so edits never land on different terrain.
     // v2: the world got taller and gained caves, so v1 edits no longer line up.
     this.storageKey = `voxelgame.edits.seed${seed}.v2`;
@@ -18,7 +20,8 @@ export class EditStore {
     this.edits = new Map();
     this.dirty = false;     // true = there are changes not saved yet
     this.saveTimer = null;
-    this.disabled = false;  // set by clear(), so nothing gets saved during a reset
+    this.disabled = !persist; // set by clear() too, so nothing gets saved during a reset
+    if (!persist) return;     // memory only: don't load the single-player save either
 
     this.load();
 

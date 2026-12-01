@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { World } from './world.js';
 import { SPAWN } from './terrain.js';
-import { BLOCK_TYPES } from './blocks.js';
+import { BLOCK, BLOCK_TYPES } from './blocks.js';
 import { Player } from './player.js';
 import { Interaction } from './interaction.js';
 import { FpsCounter } from './fps.js';
@@ -34,9 +34,19 @@ import { KevinGhost } from './kevinGhost.js';
 import { TitleScreen } from './titleScreen.js';
 import { TimeAnchors, clearAnchorSave } from './timeAnchor.js';
 import { growOvergrowth, tidyOvergrowth, keepOvergrowthSupported } from './overgrowth.js';
+import { IS_MULTIPLAYER, playerName } from './mode.js';
+import { MultiplayerMenu } from './multiplayerMenu.js';
 
 // Interface colours (CSS variables) from theme.js, before anything is shown.
 applyUiTheme();
+
+// ---- Single-player or multiplayer? (mode.js) ----
+// Multiplayer is a separate mode: everyone shares one world (home, for now),
+// saved online instead of in this browser. Kevin, creatures, the rocket,
+// Time anchors and overgrowth stay in single-player, so in multiplayer
+// they're switched off below (look for MP). Everything else is the same.
+const MP = IS_MULTIPLAYER;
+const multiplayerMenu = new MultiplayerMenu(); // Join / Leave buttons and the status
 
 // ---- Graphics quality (Low / Medium / High / Auto, see graphics.js) ----
 // Loaded first: edge smoothing (antialias) must be decided before the renderer is made.
@@ -73,9 +83,18 @@ function flashSaved() {
   clearTimeout(hideSavedTimer);
   hideSavedTimer = setTimeout(() => savedMessage.classList.remove('show'), 1000);
 }
-const editStore = new EditStore(SEED, flashSaved);
+// Multiplayer: memory only. The shared world is saved online (multiplayer.js),
+// and your single-player saves are never touched.
+const editStore = new EditStore(SEED, flashSaved, { persist: !MP });
 // What the player is carrying. The same inventory on every planet.
-const inventory = new Inventory(flashSaved);
+const inventory = new Inventory(flashSaved, { persist: !MP });
+if (MP) {
+  // Multiplayer: creative mode, with a hotbar of building blocks (never saved).
+  const starter = [BLOCK.GRASS, BLOCK.DIRT, BLOCK.STONE, BLOCK.PLANKS, BLOCK.WOOD,
+    BLOCK.STONE_BRICKS, BLOCK.GLASS, BLOCK.GLOW_LAMP, BLOCK.LEAVES];
+  starter.forEach((id, slot) => { inventory.slots[slot] = { block: id, count: 1 }; });
+  inventory.creative = true;
+}
 
 // ---- World: chunks load and unload around the player as they move ----
 const world = new World(SEED, editStore);
@@ -90,6 +109,10 @@ const dayNight = new DayNight(scene, camera, ambientLight, mainLight, graphics.l
 // ---- The time slip clocks: a trip timer, from takeoff at home to landing back (timeSlip.js) ----
 // At home, the day/night cycle follows home's own clock. Away, a readout in the corner shows the trip.
 const timeSlip = new TimeSlip(document.getElementById('time-readout'), dayNight);
+if (MP) {
+  timeSlip.disabled = true; // multiplayer: never save the single-player clocks
+  timeSlip.trip = null;
+}
 // Sea-coloured view with your head under water (underwater.js).
 const underwater = new Underwater(scene, camera, world, ambientLight, () => graphics.level.haze);
 
@@ -107,7 +130,7 @@ const ship = new Ship(scene, shipSite);
 // trip, they catch up on everything they gathered while you were away, and
 // nature creeps into what you built and dug (overgrowth.js). Once per trip,
 // and before any land is drawn, so it's all there from the first frame.
-const atHome = THEME.planet === 'home';
+const atHome = THEME.planet === 'home' && !MP; // (single-player only)
 const timeAnchors = atHome ? new TimeAnchors(scene, world, editStore, timeSlip) : null;
 let homeNews = null; // what Kevin tells you about it: { gathered, grown }
 keepOvergrowthSupported(world); // vines, moss and bushes go when what they grow on goes
@@ -163,15 +186,21 @@ const mobs = new Mobs(scene, world, player, camera, dayNight);
 
 // ---- Kevin, your robot companion: follows you everywhere (kevin.js) ----
 const kevin = new Kevin(scene, world, player, camera, document.getElementById('kevin-tag'));
+if (MP) {
+  // Multiplayer: Kevin stays home. He's still made (other parts expect him), just never shown or updated.
+  kevin.renderer.mesh.visible = false;
+  if (kevin.renderer.glowMesh) kevin.renderer.glowMesh.visible = false;
+  kevin.face.mesh.visible = false;
+}
 
 // ---- Breaking and placing blocks (and hitting creatures) ----
 // The hotbar's scroll wheel only works while playing (mouse captured).
 const hotbar = new Hotbar(document.getElementById('hotbar'), inventory, () => player.locked);
-const interaction = new Interaction(camera, world, player, scene, hotbar, inventory, mobs, kevin);
+const interaction = new Interaction(camera, world, player, scene, hotbar, inventory, mobs, MP ? null : kevin);
 interaction.anchors = timeAnchors; // right-click a Time anchor to collect (at home)
 
 // ---- Renaming Kevin: look at him and press N (kevinName.js) ----
-new RenameBox(document.getElementById('kevin-rename'), player, () => interaction.lookingAtKevin);
+if (!MP) new RenameBox(document.getElementById('kevin-rename'), player, () => interaction.lookingAtKevin);
 
 // ---- Kevin talking: speech bubble, captions, voice (M to mute) and remarks (kevinTalk.js) ----
 const kevinVoice = new KevinVoice(document.getElementById('kevin-voice'), (text) => hotbar.showText(text));
@@ -195,9 +224,11 @@ const kevinOrders = new KevinOrders({
 });
 
 // ---- Chatting with Kevin: press Enter (kevinChat.js; replies from askKevin() in kevinReply.js) ----
-new KevinChat(document.getElementById('kevin-chat'), {
-  player, kevin, orders: kevinOrders, talk: kevinTalk, hotbar, inventory, mobs, dayNight,
-});
+if (!MP) {
+  new KevinChat(document.getElementById('kevin-chat'), {
+    player, kevin, orders: kevinOrders, talk: kevinTalk, hotbar, inventory, mobs, dayNight,
+  });
+}
 
 // ---- Creative mode: press C for unlimited blocks ----
 // ---- Inventory screen: press E or Tab ----
@@ -244,7 +275,9 @@ const cutscene = new Cutscene({
 // ship, Kevin says how much home aged as the door opens. Back home any
 // other way, e.g. the debug P key: the trip just quietly ends.)
 // Arriving by rocket also skips the title screen: it's the pause menu from then on.
-if (takeArrival()) {
+if (MP) {
+  // Multiplayer: no rocket trips, so no landing and no trip to end.
+} else if (takeArrival()) {
   titleScreen.skip();
   cutscene.landing();
 }
@@ -252,17 +285,19 @@ else if (THEME.planet === 'home') timeSlip.endTrip();
 
 // ---- Boarding the ship: near its ramp, press R to pick a planet (shipPicker.js) ----
 // Picking a planet plays the takeoff, then travels there.
-const shipPicker = new ShipPicker(document.getElementById('ship-hint'),
+// (Not in multiplayer: the rocket stays parked.)
+const shipPicker = MP ? null : new ShipPicker(document.getElementById('ship-hint'),
   document.getElementById('ship-picker'), player, shipSite.door, (name) => cutscene.takeoff(name), timeSlip);
 
 // ---- Debug: press P to jump to the next planet, no cutscene (switch off in planets.js) ----
-setupDebugPlanetKey(() => !!cutscene.active);
+if (!MP) setupDebugPlanetKey(() => !!cutscene.active);
 
 // ---- "Reset this planet" button on the pause screen ----
 // Only this planet's builds. Your inventory, the clocks, Kevin's name and
 // the other planets all stay as they are.
 document.getElementById('reset').addEventListener('click', (e) => {
   e.stopPropagation(); // don't also start the game
+  if (MP) return; // (hidden in multiplayer anyway)
   if (!confirm(`Reset ${PLANET.name}?\n\nEverything you've built or broken on this planet will be lost. ` +
     'Your inventory and your other planets are kept.')) return;
   editStore.clear();
@@ -273,6 +308,7 @@ document.getElementById('reset').addEventListener('click', (e) => {
 // ---- "Reset everything" button: a brand new game ----
 document.getElementById('reset-all').addEventListener('click', (e) => {
   e.stopPropagation();
+  if (MP) return; // (hidden in multiplayer anyway)
   if (!confirm('Reset EVERYTHING?\n\n' +
     'This wipes your builds on every planet, your inventory, the time slip clocks ' +
     'and your robot\'s name, and sends you back home.\n\n' +
@@ -296,6 +332,29 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// ---- Multiplayer: connect and share (multiplayer.js, only downloaded in multiplayer) ----
+// If anything goes wrong, multiplayerMenu shows a friendly message with a
+// way back to single-player, and the rest of the game keeps running.
+let multiplayer = null;
+if (MP) {
+  // No breaking or placing until the shared world has loaded.
+  interaction.canEdit = () => {
+    if (multiplayer?.ready) return true;
+    hotbar.showText(multiplayer?.failed ? 'Multiplayer is offline' : 'Still joining the shared world…');
+    return false;
+  };
+  multiplayerMenu.setStatus('Connecting…', 'busy');
+  import('./multiplayer.js')
+    .then(({ Multiplayer }) => {
+      multiplayer = new Multiplayer({ scene, camera, world, player, name: playerName(), ui: multiplayerMenu });
+      multiplayer.start();
+    })
+    .catch((err) => {
+      console.warn('Could not load multiplayer:', err);
+      multiplayerMenu.showError("Couldn't load multiplayer. Check your internet connection and try again.");
+    });
+}
+
 // Everything's set up: the title screen (or the landing) can show now (see index.html).
 document.documentElement.classList.add('game-ready');
 
@@ -310,13 +369,18 @@ function loop(now) {
   world.update(player.position.x, player.position.z); // load/unload chunks, a few ms at most
   if (!cutscene.active) player.update(dt); // during a cutscene the camera is the cutscene's
   titleScreen.update(); // on the title screen, the camera looks at the black hole instead
-  mobs.update(dt);     // after the player moves, so they react to where you are now
-  kevin.update(dt);    // same for Kevin
+  if (!MP) {             // (creatures and Kevin: single-player only)
+    mobs.update(dt);     // after the player moves, so they react to where you are now
+    kevin.update(dt);    // same for Kevin
+  }
   ship.update(dt);     // blinks the light on its nose
-  shipPicker.update(); // "Press R to board" near the ramp
-  kevinBuilder.update(dt); // places his next block, if he's building something
-  kevinOrders.update(dt);  // starts his next job, or waits for you to pick a spot
-  kevinTalk.update(dt); // after Kevin moves, so his speech bubble follows him
+  shipPicker?.update(); // "Press R to board" near the ramp
+  if (!MP) {
+    kevinBuilder.update(dt); // places his next block, if he's building something
+    kevinOrders.update(dt);  // starts his next job, or waits for you to pick a spot
+    kevinTalk.update(dt); // after Kevin moves, so his speech bubble follows him
+  }
+  multiplayer?.update(dt); // other players glide along; send where you are (multiplayer only)
   interaction.update();
   cutscene.update(dt);  // moves the rocket and the camera (only during a cutscene)
   // Ship and home clocks tick, only while you're playing or in a cutscene

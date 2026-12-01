@@ -1,0 +1,152 @@
+/* ==========================================================
+   MULTIPLAYER: join / leave in the menu, the status badge, other players'
+   name tags, and the "couldn't connect" box. (multiplayerMenu.js,
+   remotePlayers.js.) Colours: the --menu-* and --kevin-tag-* ones in theme.js.
+   ========================================================== */
+
+/* Only the buttons for the mode you're in */
+html.multiplayer .sp-only,
+html:not(.multiplayer) .mp-only {
+  display: none !important;
+}
+/* Single-player-only settings: the reset buttons (multiplayer saves online, not here),
+   and Kevin's voice (Kevin stays home in multiplayer) */
+html.multiplayer .set-row:has(#reset),
+html.multiplayer .set-row:has(#kevin-voice) {
+  display: none;
+}
+
+/* ---- In the menu, just under Play / Resume ---- */
+.menu-mp {
+  order: 5;
+  flex: none;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+#overlay.is-paused .menu-mp { order: 4; }
+
+.menu-mp input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  font: 600 15px system-ui, sans-serif;
+  color: var(--menu-key-text);
+  background: var(--menu-section-bg);
+  border: 1px solid var(--menu-section-border);
+  border-radius: 8px;
+  outline: none;
+}
+.menu-mp input::placeholder { color: var(--menu-text); opacity: 0.5; }
+.menu-mp input:focus { border-color: var(--menu-accent); }
+
+.menu-mp button {
+  flex: none;
+  padding: 10px 14px;
+  font: 700 13px system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  color: var(--menu-accent);
+  background: var(--menu-section-bg);
+  border: 1px solid var(--menu-section-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.menu-mp button:hover { background: var(--menu-section-hover); }
+
+#mp-status-text {
+  flex: 1;
+  font: 600 13px ui-monospace, monospace;
+  color: var(--menu-text);
+}
+#mp-status-text::before,
+#mp-badge::before {
+  content: '●  ';
+  color: #f0c040;
+}
+#mp-status-text[data-kind='online']::before,
+#mp-badge[data-kind='online']::before { color: #5fe08a; }
+#mp-status-text[data-kind='error']::before,
+#mp-badge[data-kind='error']::before { color: #ff6060; }
+
+/* ---- The badge in the top-right corner while playing ---- */
+/* (Top centre is the CREATIVE label. In multiplayer nothing else uses this corner:
+   nothing saves to this browser, so no "Saved", and there's no trip clock.) */
+#mp-badge {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  padding: 3px 10px;
+  font: 600 12px ui-monospace, monospace;
+  color: var(--kevin-tag-text);
+  background: var(--kevin-tag-bg);
+  border: 1px solid var(--kevin-tag-border);
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 5;
+}
+#mp-badge:empty,
+html.menu-showing #mp-badge {
+  display: none;
+}
+
+/* ---- Other players' name tags ---- */
+.mp-tag {
+  position: fixed;
+  left: 0;
+  top: 0;
+  display: none;
+  padding: 2px 8px;
+  background: var(--kevin-tag-bg);
+  border: 1px solid var(--kevin-tag-border);
+  border-radius: 4px;
+  color: var(--kevin-tag-text);
+  font: bold 14px/1.3 monospace;
+  text-shadow: var(--kevin-tag-shadow);
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+}
+html.menu-showing #mp-tags {
+  visibility: hidden;
+}
+
+/* ---- "Couldn't join multiplayer" ---- */
+#mp-error {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 10, 14, 0.6);
+  z-index: 1000;
+}
+.mp-error-card {
+  width: min(420px, 88vw);
+  padding: 22px 24px;
+  color: var(--menu-text);
+  background: rgba(4, 10, 14, 0.95);
+  border: 1px solid var(--menu-section-border);
+  border-radius: 10px;
+  font: 15px/1.5 system-ui, sans-serif;
+}
+.mp-error-card h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  color: var(--menu-title-top);
+}
+.mp-error-card p { margin: 0 0 8px; }
+.mp-error-hint { opacity: 0.7; font-size: 13px; }
+.mp-error-card button {
+  margin-top: 8px;
+  width: 100%;
+  padding: 11px;
+  font: 700 14px system-ui, sans-serif;
+  letter-spacing: 0.1em;
+  color: var(--menu-play-text);
+  background: var(--menu-play-bg);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.mp-error-card button:hover { background: var(--menu-play-hover); }

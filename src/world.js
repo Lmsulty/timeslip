@@ -203,9 +203,29 @@ export class World {
     this.changeListeners.push(fn);
   }
 
+  // A block changed by someone else (multiplayer). If that part of the world
+  // is loaded, it changes now. If not, it's remembered and added when that
+  // chunk loads (finishChunk), just like your own saved changes.
+  // soon = true: redraw over the next few frames (for a big batch, like
+  // loading the shared world), instead of straight away.
+  applyRemoteBlock(x, y, z, id, soon = false) {
+    if (y < 0 || y >= WORLD_HEIGHT) return;
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cz = Math.floor(z / CHUNK_SIZE);
+    if (this.getChunk(cx, cz)) {
+      this.setBlock(x, y, z, id, { soon });
+      return;
+    }
+    const lx = x - cx * CHUNK_SIZE;
+    const lz = z - cz * CHUNK_SIZE;
+    if (this.shipCells.get(this.chunkKey(cx, cz))?.some(([a, b, c]) => a === lx && b === y && c === lz)) return; // the spaceship: nothing changes it
+    this.editStore.record(this.chunkKey(cx, cz), lx, y, lz, id, this.terrain.blockAt(x, y, z));
+  }
+
   // Change one block, remember the change, and redraw only the chunks that
   // could look different. Returns true if the block was changed.
-  setBlock(x, y, z, id) {
+  // soon = true: redraw this chunk over the next few frames, not right now.
+  setBlock(x, y, z, id, { soon = false } = {}) {
     x = Math.floor(x);
     y = Math.floor(y);
     z = Math.floor(z);
@@ -227,7 +247,8 @@ export class World {
     this.editStore.record(this.chunkKey(cx, cz), lx, y, lz, id, this.terrain.blockAt(x, y, z));
 
     // Redraw this chunk right away, so the change shows this frame.
-    this.updateChunkMesh(chunk);
+    if (!soon) this.updateChunkMesh(chunk);
+    else if (chunk.mesh) this.redrawSoon.add(chunk);
 
     // A change near a chunk's edge can also change the neighbouring chunks:
     // faces right on the edge, and sunlight that spreads up to LIGHT_SPREAD

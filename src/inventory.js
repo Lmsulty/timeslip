@@ -24,7 +24,9 @@ const SAVE_DELAY_MS = 1000; // save this long after the last change, not on ever
 
 export class Inventory {
   // onSaved: called after each successful save (for the "Saved" message)
-  constructor(onSaved) {
+  // persist = false: start empty and never save (multiplayer, so your
+  // single-player inventory is left exactly as it was).
+  constructor(onSaved, { persist = true } = {}) {
     // The same save on every planet (not tied to a planet's seed, like world edits are).
     this.storageKey = 'voxelgame.inventory.shared.v1';
     this.onSaved = onSaved;
@@ -35,7 +37,8 @@ export class Inventory {
     this.listeners = [];
     this.dirty = false;      // true = there are changes not saved yet
     this.saveTimer = null;
-    this.disabled = false;   // set by clear(), so nothing gets saved during a reset
+    this.disabled = !persist; // set by clear() too, so nothing gets saved during a reset
+    if (!persist) return;
 
     this.load();
 

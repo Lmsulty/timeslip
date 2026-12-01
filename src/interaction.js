@@ -30,6 +30,9 @@ export class Interaction {
     this.lookingAtKevin = false; // is Kevin under the crosshair? (for renaming him with N)
     this.anchors = null;   // the Time anchors (timeAnchor.js), at home only: set by main.js
     this.hintAnchor = null; // the anchor whose hint is showing ("x,y,z"), so it shows once per look
+    // Multiplayer sets this to a function that says whether blocks can be
+    // changed yet (not until the shared world has loaded). null = always.
+    this.canEdit = null;
     this.world = world;
     this.player = player;
     this.hotbar = hotbar;
@@ -75,7 +78,7 @@ export class Interaction {
       if (this.mobs.hit(mob, this.player.position) === 'defeated') this.collectDrops(mob);
       return;
     }
-    if (!hit) return;
+    if (!hit || !this.editAllowed()) return;
     const blockId = this.world.getBlock(hit.x, hit.y, hit.z);
     if (!isBreakableId(blockId)) return; // e.g. the core rock floor
     // Breaking a Time anchor at home: you get what it gathered too.
@@ -88,6 +91,11 @@ export class Interaction {
     // Collect it. If the inventory is full, the block is simply lost.
     // In creative mode you already have unlimited blocks, so nothing is collected.
     if (!this.inventory.creative) this.inventory.add(dropId(blockId));
+  }
+
+  // May blocks be changed right now? (See canEdit.)
+  editAllowed() {
+    return !this.canEdit || this.canEdit();
   }
 
   // Put a defeated creature's drops in the inventory, and say so above the
@@ -108,7 +116,7 @@ export class Interaction {
 
   placeBlock() {
     const hit = this.raycast();
-    if (!hit) return;
+    if (!hit || !this.editAllowed()) return;
     // A Time anchor at home: collect what it gathered (instead of placing).
     if (this.anchors?.has(hit.x, hit.y, hit.z)) {
       this.hotbar.showText(this.anchors.collect(hit.x, hit.y, hit.z, this.inventory));
