@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bendMaterial } from './curve.js';
 import { toScreen } from './kevinTag.js';
+import { HALF_WIDTH, HEIGHT } from './player.js';
 
 // ==========================================================
 //  OTHER PLAYERS (multiplayer only)
@@ -20,6 +21,7 @@ const SNAP_DISTANCE = 8;  // further than this from where it should be (e.g. res
 const TAG_FADE_START = 32; // name tags start fading this many blocks away...
 const TAG_FADE_END = 48;   // ...and are gone by here
 const TAG_ABOVE = 2.15;    // blocks above their feet
+const BODY_MARGIN = 0.1;   // extra room around other players when placing blocks (their position is a moment old)
 
 // Suit colours, picked by each player's id, so everyone keeps the same colour.
 const SUIT_COLOURS = ['#e8833a', '#3a8fe8', '#d64b6a', '#4fbf6a', '#9a6ae0', '#e0c23a', '#3ac2c2', '#f0f0f0'];
@@ -51,6 +53,18 @@ function joint(parent, x, y, z) {
   group.position.set(x, y, z);
   parent.add(group);
   return group;
+}
+
+// Does a body standing at p (the centre of its feet) overlap block (bx, by, bz)?
+// The same size body as yours (player.js), plus BODY_MARGIN on the sides and
+// above (not below their feet, or the blocks beside the one they stand on would count).
+function bodyOverlaps(p, bx, by, bz) {
+  const w = HALF_WIDTH + BODY_MARGIN;
+  return (
+    p.x - w < bx + 1 && p.x + w > bx &&
+    p.y < by + 1 && p.y + HEIGHT + BODY_MARGIN > by &&
+    p.z - w < bz + 1 && p.z + w > bz
+  );
 }
 
 function colourFor(id) {
@@ -209,6 +223,18 @@ export class RemotePlayers {
     tag.style.opacity = Math.min(1, fade).toFixed(2);
     tag.style.transform =
       `translate(${this.screen.x.toFixed(1)}px, ${this.screen.y.toFixed(1)}px) translate(-50%, -100%) scale(${size.toFixed(2)})`;
+  }
+
+  // Would a block at (bx, by, bz) overlap anyone else's body? Used to stop
+  // you placing a block inside another player. Checks both where they last
+  // said they are and where their figure is drawn, with a little extra room
+  // (BODY_MARGIN), because positions arrive a moment late.
+  overlapsBlock(bx, by, bz) {
+    for (const { target, now } of this.people.values()) {
+      if (!target) continue; // not seen yet
+      if (bodyOverlaps(target, bx, by, bz) || bodyOverlaps(now, bx, by, bz)) return true;
+    }
+    return false;
   }
 
   // Leaving: take everyone away.

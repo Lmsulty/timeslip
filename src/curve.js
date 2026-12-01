@@ -28,8 +28,24 @@ import { THEME } from './theme.js';
 // ==========================================================
 
 const S = THEME.curve;
-const Y0 = S.curveGroundLevel; // this height lies exactly on the ground line
+const Y0 = S.curveGroundLevel; // this height lies exactly on the ground line (on the surface)
 const R = S.curveRadius;       // tightest bend, reached at the end of the ramp
+
+// ---- Underground: the ground line follows you down ----
+// Wrapping the world round a cylinder means each layer of blocks sits on a
+// slightly different size of circle, so only ONE layer keeps its true shape:
+// the ground line. Layers below it are spread out sideways and layers above
+// it squeezed in, more the further they are from it (at 31 blocks below,
+// blocks were 1.4 times wider than tall). On the surface that's the ground
+// you walk on, which is right. Deep in a cave it isn't, so once you're a few
+// blocks under the natural ground, the ground line slides down to your
+// height, and the blocks around you stay proper cubes. On the surface it
+// stays at Y0, so the curve looks exactly as it always did.
+const FOLLOW_FROM = 3;  // your eyes this many blocks under the natural ground: it starts following you...
+const FOLLOW_FULL = 8;  // ...and from here down it's right at your height
+const FOLLOW_SPEED = 4; // how quickly it catches up (bigger = faster). Smooth, so jumping doesn't make the cave wobble
+const FOLLOW_SNAP = 30; // further than this off (e.g. after respawning): jump straight there
+let groundLevel = Y0;   // where the ground line is right now
 // Blocks this high above ground level would reach the middle of the curve
 // and flip over, so anything taller is squashed down to it.
 const MAX_HEIGHT = R - 2;
@@ -92,6 +108,7 @@ function groundAt(s, out) {
 const uniforms = {
   uBendCenterX: { value: 0 }, // the camera's X: the bend starts here
   uBendOn: { value: S.on ? 1 : 0 }, // 1 = curved (home), 0 = flat (other planets)
+  uCurveGround: { value: Y0 },      // the height on the ground line (groundLevel)
   uCurveTable: { value: tableTexture },
 };
 
@@ -104,6 +121,7 @@ const BEND_GLSL = /* glsl */ `
   uniform float uBendCenterX;
   uniform float uBendOn;
   uniform sampler2D uCurveTable;
+  uniform float uCurveGround;
 
   vec3 groundAt(float s) {
     int i = min(int(s), ${LAST});
@@ -119,13 +137,13 @@ const BEND_GLSL = /* glsl */ `
   vec3 bendPoint(vec3 p) {
     if (uBendOn < 0.5) return p;
     float dx = p.x - uBendCenterX;
-    float h = min(p.y - ${Y0.toFixed(1)}, ${MAX_HEIGHT.toFixed(1)}); // height above ground level
+    float h = min(p.y - uCurveGround, ${MAX_HEIGHT.toFixed(1)}); // height above the ground line
     vec3 g = groundAt(abs(dx));       // ground line: x, y, angle
     float side = dx < 0.0 ? -1.0 : 1.0;
     // Start on the ground line, then go h blocks "up" (tilted with the ground).
     return vec3(
       uBendCenterX + side * (g.x - h * sin(g.z)),
-      ${Y0.toFixed(1)} + g.y + h * cos(g.z),
+      uCurveGround + g.y + h * cos(g.z),
       p.z
     );
   }
@@ -149,6 +167,7 @@ export function bendMaterial(material) {
     shader.uniforms.uBendCenterX = uniforms.uBendCenterX;
     shader.uniforms.uBendOn = uniforms.uBendOn;
     shader.uniforms.uCurveTable = uniforms.uCurveTable;
+    shader.uniforms.uCurveGround = uniforms.uCurveGround;
     shader.vertexShader = BEND_GLSL + shader.vertexShader
       .replace('#include <project_vertex>', /* glsl */ `
         #ifdef USE_INSTANCING
@@ -187,12 +206,12 @@ const g = { x: 0, y: 0, angle: 0 }; // scratch space for groundAt()
 export function bendPoint(p, centerX, out) {
   if (!enabled) return out.copy(p);
   const dx = p.x - centerX;
-  const h = Math.min(p.y - Y0, MAX_HEIGHT);
+  const h = Math.min(p.y - groundLevel, MAX_HEIGHT);
   groundAt(Math.abs(dx), g);
   const side = dx < 0 ? -1 : 1;
   return out.set(
     centerX + side * (g.x - h * Math.sin(g.angle)),
-    Y0 + g.y + h * Math.cos(g.angle),
+    groundLevel + g.y + h * Math.cos(g.angle),
     p.z,
   );
 }
@@ -205,7 +224,7 @@ export function unbendPoint(p, centerX, out) {
   if (!enabled) return out.copy(p);
   const across = Math.abs(p.x - centerX);
   const side = p.x - centerX < 0 ? -1 : 1;
-  const up = p.y - Y0;
+  const up = p.y - groundLevel;
   let s = across;
   let offX = 0, offY = 0;
   for (let i = 0; i < 8; i++) {
@@ -223,12 +242,19 @@ export function unbendPoint(p, centerX, out) {
   offX = across - g.x;
   offY = up - g.y;
   const h = -offX * Math.sin(g.angle) + offY * Math.cos(g.angle); // height above the ground line
-  return out.set(centerX + side * s, Y0 + h, p.z);
+  return out.set(centerX + side * s, groundLevel + h, p.z);
 }
 
 // Call once per frame, before drawing.
-export function updateCurve(camera) {
+// dt = seconds since last frame. depth = how many blocks of natural ground
+// are above the camera (below 0 on the surface): see "Underground" at the top.
+export function updateCurve(camera, dt = 0, depth = 0) {
   uniforms.uBendCenterX.value = camera.position.x;
+  const follow = Math.min(1, Math.max(0, (depth - FOLLOW_FROM) / (FOLLOW_FULL - FOLLOW_FROM)));
+  const target = Y0 + (Math.min(Y0, camera.position.y) - Y0) * follow;
+  const off = target - groundLevel;
+  groundLevel += Math.abs(off) > FOLLOW_SNAP ? off : off * (1 - Math.exp(-FOLLOW_SPEED * dt));
+  uniforms.uCurveGround.value = groundLevel;
 }
 
 // ---- Culling: skip chunks that are off-screen ----
@@ -256,7 +282,7 @@ export function cullBentChunks(group, camera) {
       // Below the ground level, the bend spreads things out a little, so
       // grow the sphere to match (never shrink it).
       const lowest = bounds.center.y - bounds.radius;
-      const spread = enabled ? Math.max(1, (R - (lowest - Y0)) / R) : 1;
+      const spread = enabled ? Math.max(1, (R - (lowest - groundLevel)) / R) : 1;
       sphere.radius = bounds.radius * spread;
       mesh.visible = frustum.intersectsSphere(sphere);
     }

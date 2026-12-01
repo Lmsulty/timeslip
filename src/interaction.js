@@ -33,6 +33,9 @@ export class Interaction {
     // Multiplayer sets this to a function that says whether blocks can be
     // changed yet (not until the shared world has loaded). null = always.
     this.canEdit = null;
+    // Multiplayer sets this to a function (x, y, z) that says whether another
+    // player is standing where a block would go. null = nobody else around.
+    this.othersAt = null;
     this.world = world;
     this.player = player;
     this.hotbar = hotbar;
@@ -70,7 +73,9 @@ export class Interaction {
     const hit = this.raycast();
     // A creature in the way, closer than the block (or with no block in reach)?
     const mob = this.mobInSight(hit ? hit.t : REACH);
-    if (mob === this.kevin) {
+    // (Check `mob` first: in multiplayer there's no Kevin, so this.kevin is
+    // null, and "nothing in the way" (null) would otherwise count as Kevin.)
+    if (mob && mob === this.kevin) {
       this.kevin.hit(this.player.position);
       return;
     }
@@ -137,6 +142,10 @@ export class Interaction {
     const z = thin ? hit.z : hit.z + hit.nz;
     if (!isEmptyId(this.world.getBlock(x, y, z))) return; // air or water only
     if (this.player.overlapsBlock(x, y, z)) return; // don't trap yourself
+    if (this.othersAt?.(x, y, z)) {                  // ...or anyone else
+      this.hotbar.showText("Someone's standing there");
+      return;
+    }
     // Only use one up if the block really went in (and never in creative mode).
     if (this.world.setBlock(x, y, z, blockId) && !this.inventory.creative) {
       this.inventory.removeFromSlot(this.hotbar.selected, 1);

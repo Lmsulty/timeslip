@@ -701,6 +701,7 @@ export const THEME = {
       layerLight: '#b3a592',
       crack: '#6f6356',
       fleck: '#b8ab98',
+      seam: '#85786b',     // fine line along each block's edge, so blocks read separately
     },
     woodSide: {            // red-brown bark with rings around the trunk
       base: ['#7a3e2a', '#743a27', '#80442e'],

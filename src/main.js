@@ -343,6 +343,8 @@ if (MP) {
     hotbar.showText(multiplayer?.failed ? 'Multiplayer is offline' : 'Still joining the shared world…');
     return false;
   };
+  // No placing blocks inside other players (remotePlayers.js).
+  interaction.othersAt = (x, y, z) => !!multiplayer?.others.overlapsBlock(x, y, z);
   multiplayerMenu.setStatus('Connecting…', 'busy');
   import('./multiplayer.js')
     .then(({ Multiplayer }) => {
@@ -391,7 +393,11 @@ function loop(now) {
   dayNight.update(dt); // after the player moves, so the sky is centred on the camera
   cutscene.updateSky(); // takeoff: darkens the sky (after dayNight has set its colours)
   underwater.update();  // after dayNight, which sets the haze colour every frame
-  updateCurve(camera);                   // the cylinder bend starts at the camera
+  // The cylinder bend starts at the camera. Underground, its ground line
+  // follows you down so nearby blocks stay cubes: it needs how deep you are
+  // your eyes are under the natural ground (the terrain's height, ignoring caves, trees and builds).
+  const groundAbove = world.terrain.height(Math.floor(camera.position.x), Math.floor(camera.position.z)) + 1;
+  updateCurve(camera, dt, groundAbove - camera.position.y);
   cullBentChunks(world.group, camera);   // skip chunks that are off-screen (after bending)
   renderer.render(scene, camera);
   fps.update(); // after render, so it can read this frame's draw calls

@@ -1,4 +1,5 @@
-import { moveBody } from './physics.js';
+import { moveBody, collides } from './physics.js';
+import { WORLD_HEIGHT } from './world.js';
 
 // First-person player: mouse look, WASD movement, jumping, gravity and
 // collision against solid blocks (the collision rules are in physics.js,
@@ -20,8 +21,9 @@ const SETTLE_TIME_MS = 150;   // ignore the mouse for this long after capturing 
 const MAX_MOUSE_JUMP = 250;   // pixels in one event: more than this is a glitch, not a real move
 
 // ---- Body size ----
-const HALF_WIDTH = 0.3;  // player is 0.6 blocks wide
-const HEIGHT = 1.8;
+// (Exported so other players in multiplayer get the same size body: remotePlayers.js.)
+export const HALF_WIDTH = 0.3;  // player is 0.6 blocks wide
+export const HEIGHT = 1.8;
 const EYE_HEIGHT = 1.62;
 
 export class Player {
@@ -172,6 +174,9 @@ export class Player {
       return;
     }
 
+    // Stuck inside a block (e.g. another player built on you)? Pop out on top first.
+    this.unstick();
+
     // Walking: work out which way WASD points, relative to where we're looking.
     let forward = 0;
     let strafe = 0;
@@ -219,6 +224,22 @@ export class Player {
   }
 
   // ---- Collision ----
+
+  // If your body is inside a solid block, move you straight up to the first
+  // spot with room for all of you. This can happen in multiplayer: someone
+  // places a block where you're standing at the same moment you walk there
+  // (positions arrive a tenth of a second late). Without this, the physics
+  // keeps snapping you to a different block edge every frame and you glitch.
+  // Cheap: when you're not stuck, it's one quick check of a few blocks.
+  unstick() {
+    if (!collides(this, this.world)) return;
+    const p = this.position;
+    for (let y = Math.floor(p.y) + 1; y <= WORLD_HEIGHT; y++) {
+      p.y = y;
+      if (!collides(this, this.world)) break;
+    }
+    this.velocity.y = 0;
+  }
 
   // Would a block at (bx, by, bz) overlap the player's body?
   // Used to stop you placing a block inside yourself.

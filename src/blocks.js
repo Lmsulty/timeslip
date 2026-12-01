@@ -84,7 +84,7 @@ export const BLOCK_TYPES = [
   },
   {
     id: BLOCK.STONE, name: 'stone', solid: true, opaque: true, renderType: 'opaque', blocksLight: true,
-    textures: { top: 'stone', side: 'stone', bottom: 'stone' },
+    textures: { top: 'stone_top', side: 'stone', bottom: 'stone_top' },
   },
   {
     id: BLOCK.WOOD,  name: 'wood',  solid: true, opaque: true, renderType: 'opaque', blocksLight: true,

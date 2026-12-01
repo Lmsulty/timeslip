@@ -138,25 +138,66 @@ function paintStone(t, rand) {
   for (let y = 0; y < TILE; y++) {
     for (let x = 0; x < TILE; x++) t.set(x, y, pick(rand, C.stone.base));
   }
-  // Layer lines at slightly uneven heights, each with a lit edge above it.
-  const layers = [2 + Math.floor(rand() * 2), 7 + Math.floor(rand() * 2), 12 + Math.floor(rand() * 2)];
-  for (const home of layers) {
+  // Three layer lines, each with a lit edge above it. Each one stops a
+  // pixel or more short of the tile's sides (a different amount at each
+  // end), so it never joins up with the next block's line. Lines that ran
+  // edge to edge made long unbroken stripes across walls and cave floors.
+  const layers = [
+    { home: 3 + Math.floor(rand() * 2), from: 2 + Math.floor(rand() * 3), to: 13 },
+    { home: 8 + Math.floor(rand() * 2), from: 1, to: 9 + Math.floor(rand() * 3) },
+    { home: 12 + Math.floor(rand() * 2), from: 4 + Math.floor(rand() * 3), to: 12 + Math.floor(rand() * 2) },
+  ];
+  for (const { home, from, to } of layers) {
     let y = home;
-    for (let x = 0; x < TILE; x++) {
+    for (let x = from; x <= to; x++) {
       if (rand() < 0.12) y += rand() < 0.5 ? -1 : 1;
       y = Math.max(home - 1, Math.min(home + 1, y));
       t.set(x, y, C.stone.layer);
       t.set(x, y - 1, C.stone.layerLight);
     }
   }
-  // Short vertical cracks, so the layers look like separate slabs.
-  for (let c = 0; c < 3; c++) {
-    const x = Math.floor(rand() * TILE);
-    const y = Math.floor(rand() * TILE);
+  paintStoneSpecks(t, rand);
+  paintStoneEdges(t);
+}
+
+// Stone's top and bottom: the same rock seen from above, so no layer lines,
+// just darker pebbles and pale flecks.
+function paintStoneTop(t, rand) {
+  for (let y = 0; y < TILE; y++) {
+    for (let x = 0; x < TILE; x++) t.set(x, y, pick(rand, C.stone.base));
+  }
+  for (let i = 0; i < 6; i++) {
+    const x = 1 + Math.floor(rand() * 12);
+    const y = 1 + Math.floor(rand() * 12);
+    t.set(x, y, C.stone.layer);
+    t.set(x + 1, y, C.stone.layer);
+    t.set(x, y + 1, C.stone.crack);
+    t.set(x + 1, y - 1, C.stone.layerLight);
+  }
+  paintStoneSpecks(t, rand);
+  paintStoneEdges(t);
+}
+
+// Short cracks and pale flecks, kept inside the tile's edges.
+function paintStoneSpecks(t, rand) {
+  for (let c = 0; c < 2; c++) {
+    const x = 1 + Math.floor(rand() * 13);
+    const y = 1 + Math.floor(rand() * 11);
     for (let i = 0; i < 3; i++) t.set(x, y + i, C.stone.crack);
   }
   for (let i = 0; i < 6; i++) {
-    t.set(Math.floor(rand() * TILE), Math.floor(rand() * TILE), C.stone.fleck);
+    t.set(1 + Math.floor(rand() * 14), 1 + Math.floor(rand() * 14), C.stone.fleck);
+  }
+}
+
+// A thin, slightly darker seam along the bottom and right of the tile. Side
+// by side, every block gets one fine line between it and the next, so stone
+// reads as separate blocks, even in a dark cave where the small colour
+// differences inside the tile disappear.
+function paintStoneEdges(t) {
+  for (let i = 0; i < TILE; i++) {
+    t.set(i, TILE - 1, C.stone.seam);
+    t.set(TILE - 1, i, C.stone.seam);
   }
 }
 
@@ -723,6 +764,7 @@ const PAINTERS = {
   vines: paintVines,
   moss: paintMoss,
   bush: paintBush,
+  stone_top: paintStoneTop,
 };
 const TILE_NAMES = Object.keys(PAINTERS);
 
