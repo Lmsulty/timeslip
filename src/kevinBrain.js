@@ -210,7 +210,7 @@ const LINES = {
     'Left click breaks, right click places. That\'s rather the whole game.',
     'Press T to hurry time along. I wish it worked on conversations.',
     'C is creative mode. Unlimited blocks, limited taste.',
-    'Press B and the world curves. Don\'t ask me why.',
+    'See the land curving up at the edges? Home\'s a small world. Don\'t think about it too hard.',
     'Grazers drop fleece. Fleece makes felt. Lovely and tidy.',
     'Craft things in your inventory. Even I know that.',
   ],

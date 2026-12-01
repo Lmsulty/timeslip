@@ -23,8 +23,8 @@ import { THEME } from './theme.js';
 //
 //  It also handles the air haze: distant land fading into the haze colour.
 //
-//  This is an EASTER EGG: the curve starts off, and pressing B turns it on
-//  and off. Settings live in theme.js (THEME.curve, and THEME.haze for the haze).
+//  Only home is curved (THEME.curve.on, switched on in home's planet changes).
+//  Settings live in theme.js (THEME.curve, and THEME.haze for the haze).
 // ==========================================================
 
 const S = THEME.curve;
@@ -91,17 +91,12 @@ function groundAt(s, out) {
 // so updating them once updates everything.
 const uniforms = {
   uBendCenterX: { value: 0 }, // the camera's X: the bend starts here
-  uBendOn: { value: S.startsOn ? 1 : 0 }, // 1 = curved, 0 = flat (B key)
+  uBendOn: { value: S.on ? 1 : 0 }, // 1 = curved (home), 0 = flat (other planets)
   uCurveTable: { value: tableTexture },
 };
 
-let enabled = S.startsOn;
-document.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyB' && !e.repeat) {
-    enabled = !enabled;
-    uniforms.uBendOn.value = enabled ? 1 : 0;
-  }
-});
+// Fixed for the whole visit: each planet is its own page load (planets.js).
+const enabled = !!S.on;
 
 // ---- The bend, written for the graphics card (GLSL) ----
 // Same maths as bendPoint() below.

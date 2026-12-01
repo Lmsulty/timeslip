@@ -26,7 +26,7 @@ export const THEME = {
   //            replaces the same setting further down this file, only on that
   //            planet. Anything you leave out stays the same as home.
   //            Example: trees: { chance: 0 } = no trees, same tree shape.
-  // Home has no changes, so home is exactly the game as it was before planets.
+  // Home's only change: its land is drawn curved, like a small planet (THEME.curve).
   planets: {
     home: {
       name: 'Home',
@@ -35,7 +35,9 @@ export const THEME = {
       color: '#9fc0d0',
       orbit: 4,
       seed: 12345,
-      changes: {},
+      changes: {
+        curve: { on: true }, // home is a small world: the land curves away (curve.js)
+      },
     },
     water: {
       name: 'Water world',
@@ -461,11 +463,12 @@ export const THEME = {
     galaxyTilt: 30,            // degrees the band is tipped as it passes the black hole
   },
 
-  // ---- Easter egg: curved world (press B in game, see curve.js) ----
-  // Draws the world as if you're inside a giant spinning cylinder.
+  // ---- Curved world (see curve.js) ----
+  // Draws the land curving away from you, so the planet feels small.
   // Only the drawing bends; walking, building and saving stay flat.
+  // Off here, and switched on for home in THEME.planets (home's changes).
   curve: {
-    startsOn: false,      // true = curved when the game starts (B still toggles it)
+    on: false,            // true = this planet is drawn curved
     // The ground near you stays flat, then curves up more and more with distance.
     flatZone: 0,          // blocks around you that stay completely flat
     curveRamp: 0,         // blocks over which the curve grows from nothing to full strength

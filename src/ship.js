@@ -3,6 +3,7 @@ import { THEME } from './theme.js';
 import { BLOCK, BLOCK_TYPES } from './blocks.js';
 import { CUBE, MATERIAL, GLOW_MATERIAL } from './mobModel.js';
 import { CHUNK_SIZE } from './world.js';
+import { bendMaterial } from './curve.js';
 
 // ==========================================================
 //  THE SPACESHIP: a stubby old explorer rocket standing near where you start,
@@ -338,9 +339,10 @@ export class Ship {
     // The engine flame (hidden until a cutscene fires the engine). Two
     // see-through glowing boxes, one inside the other, that add their light
     // to whatever's behind them. Made now, so nothing new is set up mid-cutscene.
-    const flameMaterial = (color, opacity) => new THREE.MeshBasicMaterial({
+    // Bent like the rocket, so the flame stays under it on curved home (curve.js).
+    const flameMaterial = (color, opacity) => bendMaterial(new THREE.MeshBasicMaterial({
       color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
-    });
+    }));
     this.flameOuter = new THREE.Mesh(CUBE, flameMaterial(colors.flame, 0.75));
     this.flameInner = new THREE.Mesh(CUBE, flameMaterial(colors.flameCore, 0.9));
     for (const flame of [this.flameOuter, this.flameInner]) {

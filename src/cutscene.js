@@ -3,6 +3,7 @@ import { THEME } from './theme.js';
 import { BLOCK } from './blocks.js';
 import { travelTo } from './planets.js';
 import { pickLine, hasLines } from './kevinBrain.js';
+import { bendPoint } from './curve.js';
 
 // ==========================================================
 //  CUTSCENES: the rocket taking off and landing (step 5).
@@ -145,7 +146,9 @@ export class Cutscene {
       mesh.scale.setScalar(0.0001); // in the scene from the start (so it's ready to draw), but invisible
       mesh.frustumCulled = false;
       this.scene.add(mesh);
-      this.puffs.push({ mesh, age: 0, life: 0, size: 0, velocity: new THREE.Vector3(), alive: false });
+      // `at` is where the puff really is; the sprite is drawn where that lands
+      // on curved home (curve.js). Sprites can't bend themselves.
+      this.puffs.push({ mesh, at: new THREE.Vector3(), age: 0, life: 0, size: 0, velocity: new THREE.Vector3(), alive: false });
     }
     this.nextPuff = 0;
     this.smokeDue = 0;
@@ -158,7 +161,7 @@ export class Cutscene {
     const { origin } = this.ship.site;
     const angle = Math.random() * Math.PI * 2;
     const speed = between(PUFF_SPEED);
-    p.mesh.position.set(origin.x + Math.cos(angle) * 1.2, origin.y + 0.4, origin.z + Math.sin(angle) * 1.2);
+    p.at.set(origin.x + Math.cos(angle) * 1.2, origin.y + 0.4, origin.z + Math.sin(angle) * 1.2);
     p.velocity.set(Math.cos(angle) * speed, upwards + Math.random() * 0.8, Math.sin(angle) * speed);
     p.mesh.material.rotation = Math.random() * Math.PI * 2; // so they don't all look the same
     p.age = 0;
@@ -180,7 +183,8 @@ export class Cutscene {
         p.mesh.scale.setScalar(0.0001);
         continue;
       }
-      p.mesh.position.addScaledVector(p.velocity, dt);
+      p.at.addScaledVector(p.velocity, dt);
+      bendPoint(p.at, this.camera.position.x, p.mesh.position);
       p.velocity.multiplyScalar(Math.max(0, 1 - dt * 2.2)); // slows down as it spreads
       p.mesh.scale.setScalar(p.size * (1 + t * PUFF_GROWTH));
       p.mesh.material.opacity = PUFF_OPACITY * (1 - t) ** 1.5 * Math.min(1, t * 8);
