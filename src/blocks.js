@@ -41,6 +41,12 @@ export const BLOCK = {
   VINES_S: 28,  // ...to the south (+z)
   VINES_N: 29,  // ...to the north (-z)
   BUSH: 30,     // a small round leafy bush on the ground
+  // Your builds at home, aged by a long trip (overgrowth.js). Breaking one
+  // gives back the block it was, so nothing is ever lost:
+  CRACKED_PLANKS: 31,
+  CRACKED_BRICKS: 32,
+  CRACKED_GLASS: 33,
+  WEATHERED_WOOD: 34,
 };
 
 // Indexed by block id.
@@ -233,7 +239,40 @@ export const BLOCK_TYPES = [
     attach: [0, -1, 0], drops: BLOCK.LEAVES,
     textures: { top: 'bush', side: 'bush', bottom: 'bush' },
   },
+  // ---- Weathered: your builds at home, aged by a long trip (overgrowth.js) ----
+  // Exactly as solid as the block they were: they only LOOK older. Breaking
+  // one gives back the original (drops), and they're never in the creative
+  // palette (hidden), so you only ever carry the good-as-new block.
+  {
+    id: BLOCK.CRACKED_PLANKS, name: 'cracked planks', solid: true, opaque: true, renderType: 'opaque', blocksLight: true,
+    drops: BLOCK.PLANKS, hidden: true,
+    textures: { top: 'planks_old', side: 'planks_old', bottom: 'planks_old' },
+  },
+  {
+    id: BLOCK.CRACKED_BRICKS, name: 'cracked stone bricks', solid: true, opaque: true, renderType: 'opaque', blocksLight: true,
+    drops: BLOCK.STONE_BRICKS, hidden: true,
+    textures: { top: 'stone_bricks_old', side: 'stone_bricks_old', bottom: 'stone_bricks_old' },
+  },
+  {
+    id: BLOCK.CRACKED_GLASS, name: 'cracked glass', solid: true, opaque: false, renderType: 'cutout', blocksLight: false,
+    drops: BLOCK.GLASS, hidden: true,
+    textures: { top: 'glass_old', side: 'glass_old', bottom: 'glass_old' },
+  },
+  {
+    id: BLOCK.WEATHERED_WOOD, name: 'weathered wood', solid: true, opaque: true, renderType: 'opaque', blocksLight: true,
+    drops: BLOCK.WOOD, hidden: true,
+    textures: { top: 'wood_top_old', side: 'wood_side_old', bottom: 'wood_top_old' },
+  },
 ];
+
+// Which of your blocks can weather (overgrowth.js), and what each becomes.
+// (Going back the other way is each weathered block's `drops`.)
+export const WEATHERS_INTO = {
+  [BLOCK.PLANKS]: BLOCK.CRACKED_PLANKS,
+  [BLOCK.STONE_BRICKS]: BLOCK.CRACKED_BRICKS,
+  [BLOCK.GLASS]: BLOCK.CRACKED_GLASS,
+  [BLOCK.WOOD]: BLOCK.WEATHERED_WOOD,
+};
 
 export function isSolidId(id) {
   return BLOCK_TYPES[id]?.solid ?? false;

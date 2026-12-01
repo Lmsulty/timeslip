@@ -58,6 +58,7 @@
 #overlay.is-paused .menu-play { order: 4; }
 #overlay.is-paused .menu-sections { order: 5; }
 #overlay.is-paused .menu-story { order: 6; }
+#overlay.is-paused .menu-back { order: 7; } /* "Back to title screen", under the story */
 
 .menu-kicker {
   font: 600 12px ui-monospace, monospace;
@@ -133,6 +134,9 @@
 .menu-section-head::after {
   content: '+';
   float: right;
+}
+.menu-back > .menu-section-head::after {
+  content: '\21A9'; /* a return arrow: this one's a button, not a fold-out */
 }
 .menu-section.is-open > .menu-section-head::after {
   content: '\2013'; /* a dash: click to fold it away */

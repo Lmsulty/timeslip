@@ -33,8 +33,8 @@ import { KevinOrders } from './kevinOrders.js';
 import { KevinGhost } from './kevinGhost.js';
 import { TitleScreen } from './titleScreen.js';
 import { TimeAnchors, clearAnchorSave } from './timeAnchor.js';
-import { growOvergrowth, tidyOvergrowth, keepOvergrowthSupported } from './overgrowth.js';
-import { IS_MULTIPLAYER, playerName } from './mode.js';
+import { growOvergrowth, weatherBuilds, tidyOvergrowth, keepOvergrowthSupported } from './overgrowth.js';
+import { IS_MULTIPLAYER, playerName, leaveMultiplayer } from './mode.js';
 import { MultiplayerMenu } from './multiplayerMenu.js';
 
 // Interface colours (CSS variables) from theme.js, before anything is shown.
@@ -45,6 +45,7 @@ applyUiTheme();
 // saved online instead of in this browser. Kevin, creatures, the rocket,
 // Time anchors and overgrowth stay in single-player, so in multiplayer
 // they're switched off below (look for MP). Everything else is the same.
+// (Weathering is part of overgrowth, so it's off too.)
 const MP = IS_MULTIPLAYER;
 const multiplayerMenu = new MultiplayerMenu(); // Join / Leave buttons and the status
 
@@ -127,20 +128,23 @@ const ship = new Ship(scene, shipSite);
 
 // ---- Home catches up after a trip (home only) ----
 // Time anchors gather things on the home clock (timeAnchor.js). Back from a
-// trip, they catch up on everything they gathered while you were away, and
-// nature creeps into what you built and dug (overgrowth.js). Once per trip,
+// trip, they catch up on everything they gathered while you were away, your
+// builds age a little after a long trip, and nature creeps into what you
+// built and dug (overgrowth.js). Once per trip,
 // and before any land is drawn, so it's all there from the first frame.
 const atHome = THEME.planet === 'home' && !MP; // (single-player only)
 const timeAnchors = atHome ? new TimeAnchors(scene, world, editStore, timeSlip) : null;
-let homeNews = null; // what Kevin tells you about it: { gathered, grown }
+let homeNews = null; // what Kevin tells you about it: { gathered, grown, aged }
 keepOvergrowthSupported(world); // vines, moss and bushes go when what they grow on goes
 if (atHome) {
   tidyOvergrowth({ world, editStore, ship: shipSite }); // nothing left floating from older saves
   const gathered = timeAnchors.gatherAll();
   const tripHomeSeconds = timeSlip.homeCatchUp();
   if (tripHomeSeconds !== null) {
-    const grew = growOvergrowth({ world, editStore, ship: shipSite, homeSeconds: tripHomeSeconds });
-    homeNews = { gathered, grown: grew.vines + grew.moss + grew.bushes + grew.grass };
+    const trip = { world, editStore, ship: shipSite, homeSeconds: tripHomeSeconds };
+    const aged = weatherBuilds(trip); // first, so vines can grow on the aged walls too
+    const grew = growOvergrowth(trip);
+    homeNews = { gathered, grown: grew.vines + grew.moss + grew.bushes + grew.grass, aged };
   }
 }
 
@@ -209,7 +213,7 @@ const kevinTalk = new KevinTalk(kevin, player, dayNight, camera,
   new KevinCaption(document.getElementById('kevin-caption')), kevinVoice);
 timeSlip.setTalk(kevinTalk, player); // Kevin's time slip warnings
 kevinTalk.watchCreatures(mobs);      // he remarks the first time you see each creature
-if (homeNews) kevinTalk.homeNews(homeNews.gathered, homeNews.grown); // after his landing line
+if (homeNews) kevinTalk.homeNews(homeNews.gathered, homeNews.grown, homeNews.aged); // after his landing line
 
 // ---- Kevin building things you ask for in the chat (kevinBuild.js) ----
 const kevinBuilder = new KevinBuilder({
@@ -323,6 +327,16 @@ document.getElementById('reset-all').addEventListener('click', (e) => {
   forgetAnchorLine();     // he'll comment on your first Time anchor again
   forgetPlanet();         // the reload starts at home
   location.reload();
+});
+
+// ---- "Back to title screen" button on the pause screen ----
+// Everything saves as the page closes, so a reload is all it takes: the
+// title screen shows on every load that isn't a rocket landing.
+// In multiplayer it leaves, just like "Leave multiplayer".
+document.getElementById('back-to-title').addEventListener('click', (e) => {
+  e.stopPropagation(); // don't also start the game
+  if (MP) leaveMultiplayer();
+  else location.reload();
 });
 
 // ---- Keep the picture the right shape when the window resizes ----

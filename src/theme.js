@@ -754,6 +754,17 @@ export const THEME = {
       frameShade: '#bcb39c',// bottom and right edges
       shine: '#fffaf0',     // streaks of reflection (the rest of the pane is see-through)
     },
+    weathered: {           // your builds at home, aged by a long trip (overgrowth.js)
+      woodFade: '#9c968b', // old planks and logs fade towards this silvery grey
+      stoneFade: '#8d8983',// old stone bricks go a little greyer
+      grime: '#4e463c',    // dirt spots, and grime on old glass
+      woodCrack: '#2e1a10',// splits in old wood...
+      woodCrackEdge: '#c9c0b0', // ...with pale splintered edges
+      brickCrack: '#463d34',
+      brickCrackEdge: '#c2b6a2',
+      lichen: ['#7f8c5a', '#94a066', '#6c7a4a'],
+      glassCrack: '#f6f8f4', // cracks across an old window pane
+    },
     felt: {                // pressed grazer fleece: soft rusty-orange quilted panels
       base: ['#a9532b', '#b0592f', '#a4502a', '#b35c32'],
       fiberLight: '#c3703f',// fuzzy fibres

@@ -188,6 +188,21 @@ const LINES = {
     'Something\'s grown over your builds while we were out. Don\'t look at me, I don\'t garden.',
     'Home\'s gone a bit green round the edges. Nothing a few swipes won\'t fix.',
   ],
+  // Some of your builds weathered (overgrowth.js). Breaking a cracked block
+  // gives back a good-as-new one, so he hints at that.
+  homeAgedNews: [
+    'The house is looking its age. Cracked planks, the odd split brick. Time\'s been busy without us.',
+    'Bit of weathering on your builds while we were gone. Knock out a cracked one and you get a good one back.',
+    'Your builds have aged a touch. A few cracks here and there. Still standing, which is more than I expected.',
+  ],
+  homeWildAgedNews: [
+    'The house is looking its age, and nature\'s moved in. Vines, cracks, the works.',
+    'Cracked planks and ivy on the walls. Home\'s had a rough few years without us.',
+  ],
+  homeAnchorAgedNews: [
+    'The anchor gathered {count} things. The rest of the place, sadly, is looking its age.',
+    'Good news and bad. {count} things in the anchor, and a few cracks in everything it wasn\'t guarding.',
+  ],
   homeBothNews: [
     'Two bits of news. The anchor gathered {count} things, and nature had a go at everything it wasn\'t guarding.',
     'The anchor\'s got {count} things waiting, but the rest of the place has gone a bit wild.',

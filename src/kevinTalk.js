@@ -127,14 +127,21 @@ export class KevinTalk {
   }
 
   // Back home after a trip (main.js): what happened at home meanwhile.
-  // gathered = items the Time anchors gathered, grown = blocks of overgrowth
-  // (overgrowth.js). Said once, when he's free. Nothing happened = nothing said.
-  homeNews(gathered, grown) {
+  // gathered = items the Time anchors gathered, grown = blocks of overgrowth,
+  // aged = blocks of your builds that weathered (overgrowth.js). One line
+  // covering all of it, said once, when he's free. Nothing happened = nothing said.
+  homeNews(gathered, grown, aged = 0) {
     const busy = gathered >= HOME_NEWS_MIN_ITEMS;
     const wild = grown > 0;
-    if (busy && wild) this.newsPending = { kind: 'homeBothNews', count: gathered };
-    else if (busy) this.newsPending = { kind: 'homeAnchorNews', count: gathered };
-    else if (wild) this.newsPending = { kind: 'homeWildNews', count: 0 };
+    const old = aged > 0;
+    let kind = null;
+    if (busy && old) kind = 'homeAnchorAgedNews';
+    else if (busy && wild) kind = 'homeBothNews';
+    else if (busy) kind = 'homeAnchorNews';
+    else if (old && wild) kind = 'homeWildAgedNews';
+    else if (old) kind = 'homeAgedNews';
+    else if (wild) kind = 'homeWildNews';
+    if (kind) this.newsPending = { kind, count: gathered, busy, wild, old };
   }
 
   // You crafted something (craftingPanel.js). The first Time anchor ever gets
@@ -320,10 +327,13 @@ export class KevinTalk {
 
     // Home news after a trip (once his landing line has finished).
     if (this.newsPending && playing && !this.speaking && !this.waiting && this.sinceSpoke >= HOME_NEWS_GAP) {
-      const { kind, count } = this.newsPending;
+      const { kind, count, busy, wild, old } = this.newsPending;
       this.newsPending = null;
-      this.note(kind === 'homeWildNews' ? 'home overgrew while the player was away'
-        : `the player's Time anchors gathered ${count} things while they were away`);
+      const happened = [];
+      if (busy) happened.push(`the player's Time anchors gathered ${count} things`);
+      if (wild) happened.push('home overgrew');
+      if (old) happened.push('some of the player\'s builds weathered and cracked with age');
+      this.note(`while the player was away, ${happened.join(', and ')}`);
       this.say(pickLine(kind, count), { interrupt: false });
     }
 

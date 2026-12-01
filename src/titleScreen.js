@@ -13,7 +13,8 @@ import { THEME } from './theme.js';
 //      drawn at full quality whatever the Graphics setting (graphics.js).
 //      The black hole's faint outer ring is drawn as one clean line here.
 //    Pause menu (Esc, once you've played): "Paused", Resume, Controls
-//      (open), Settings, and "Story so far" to read the story again.
+//      (open), Settings, "Story so far" to read the story again, and
+//      "Back to title screen" (main.js).
 //  Arriving by rocket skips the title screen (the landing plays instead).
 //
 //  When it shows: player.js (it shows whenever the mouse is free and no

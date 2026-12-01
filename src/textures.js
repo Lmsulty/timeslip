@@ -734,6 +734,102 @@ function paintBush(t, rand) {
   }
 }
 
+// ---- Weathered blocks: your builds at home, aged by a long trip (overgrowth.js) ----
+// Each one starts as exactly the same picture as the block it was (the same
+// random seed, so the same boards and bricks), then gets faded, grimy and
+// cracked on top. Cracks stay inside the tile's edges, so they never line up
+// into long stripes across a wall.
+
+const W = C.weathered;
+
+// The block it was, then `age` on top.
+function aged(original, age) {
+  return (t, rand) => {
+    PAINTERS[original](t, makeRandom(tileSeed(original)));
+    age(t, rand);
+  };
+}
+
+// Mix every drawn pixel `amount` of the way towards `color` (see-through
+// pixels, like a glass pane's middle, stay see-through).
+function fade(t, color, amount) {
+  for (let i = 0; i < t.pixels.length; i += 4) {
+    if (!t.pixels[i + 3]) continue;
+    for (let c = 0; c < 3; c++) t.pixels[i + c] += (color[c] - t.pixels[i + c]) * amount;
+  }
+}
+
+// A crack wandering from (x, y), mostly in direction (dx, dy), for `length`
+// pixels: `dark` in the crack, with the odd `light` chipped edge beside it.
+function crack(t, rand, x, y, dx, dy, length, dark, light) {
+  for (let i = 0; i < length; i++) {
+    if (x < 1 || x > TILE - 2 || y < 1 || y > TILE - 2) return; // never touches the edge
+    t.set(x, y, dark);
+    if (light && rand() < 0.35) t.set(x + (dy ? 1 : 0), y + (dx ? 1 : 0), light);
+    // Mostly straight on, now and then a step to the side.
+    if (rand() < 0.35) {
+      if (dx) y += rand() < 0.5 ? -1 : 1;
+      else x += rand() < 0.5 ? -1 : 1;
+    }
+    x += dx;
+    y += dy;
+  }
+}
+
+// A few spots of `colors` dotted around (inside the edges).
+function spots(t, rand, colors, count) {
+  for (let i = 0; i < count; i++) {
+    t.set(1 + Math.floor(rand() * (TILE - 2)), 1 + Math.floor(rand() * (TILE - 2)), pick(rand, colors));
+  }
+}
+
+// Planks: silvery-grey old timber, a long split along a board or two, rot spots.
+function agePlanks(t, rand) {
+  fade(t, W.woodFade, 0.38);
+  crack(t, rand, 2 + Math.floor(rand() * 4), 5 + Math.floor(rand() * 2), 1, 0, 8 + Math.floor(rand() * 4), W.woodCrack, W.woodCrackEdge);
+  crack(t, rand, 7 + Math.floor(rand() * 5), 13, 1, 0, 4 + Math.floor(rand() * 3), W.woodCrack, null);
+  spots(t, rand, [W.grime], 3);
+}
+
+// Stone bricks: a little greyer, cracks running down through the bricks, lichen.
+function ageStoneBricks(t, rand) {
+  fade(t, W.stoneFade, 0.18);
+  crack(t, rand, 4 + Math.floor(rand() * 3), 1, 0, 1, 9, W.brickCrack, W.brickCrackEdge);
+  crack(t, rand, 10 + Math.floor(rand() * 3), 8, 0, 1, 6, W.brickCrack, W.brickCrackEdge);
+  // A clump of lichen low down, and a few loose specks.
+  const lx = 2 + Math.floor(rand() * 10);
+  for (let i = 0; i < 6; i++) t.set(lx + Math.floor(rand() * 3), 11 + Math.floor(rand() * 3), pick(rand, W.lichen));
+  spots(t, rand, [W.grime], 4);
+}
+
+// Glass: a grimy frame and a star of cracks across the pane.
+function ageGlass(t, rand) {
+  fade(t, W.grime, 0.25);
+  // (In the lower right, clear of the shine streaks in the upper left.)
+  const x = 10 + Math.floor(rand() * 2);
+  const y = 10 + Math.floor(rand() * 2);
+  for (const [dx, dy, length] of [[1, -1, 4], [-1, -1, 5], [-1, 1, 4], [1, 1, 3], [-1, 0, 4], [0, -1, 4]]) {
+    crack(t, rand, x, y, dx, dy, length, W.glassCrack, null);
+  }
+  // Grime in the corners of the frame.
+  for (const [cx, cy] of [[1, TILE - 2], [TILE - 2, TILE - 2], [1, 1]]) t.set(cx, cy, W.grime);
+}
+
+// Log sides: grey bark split along the trunk, a bit of lichen.
+function ageWoodSide(t, rand) {
+  fade(t, W.woodFade, 0.35);
+  crack(t, rand, 3 + Math.floor(rand() * 3), 1, 0, 1, 10, W.woodCrack, null);
+  crack(t, rand, 10 + Math.floor(rand() * 3), 5, 0, 1, 8, W.woodCrack, null);
+  spots(t, rand, W.lichen, 5);
+}
+
+// Log ends: grey, with a split from the middle out to the bark.
+function ageWoodTop(t, rand) {
+  fade(t, W.woodFade, 0.35);
+  crack(t, rand, 8, 8, 1, rand() < 0.5 ? -1 : 1, 6, W.woodCrack, null);
+  crack(t, rand, 7, 8, -1, 0, 4, W.woodCrack, null);
+}
+
 const PAINTERS = {
   grass_top: paintGrassTop,
   grass_side: paintGrassSide,
@@ -765,16 +861,24 @@ const PAINTERS = {
   moss: paintMoss,
   bush: paintBush,
   stone_top: paintStoneTop,
+  planks_old: aged('planks', agePlanks),
+  stone_bricks_old: aged('stone_bricks', ageStoneBricks),
+  glass_old: aged('glass', ageGlass),
+  wood_side_old: aged('wood_side', ageWoodSide),
+  wood_top_old: aged('wood_top', ageWoodTop),
 };
 const TILE_NAMES = Object.keys(PAINTERS);
 
-// Draw one tile and return its raw pixels (RGBA).
 // Each tile has its own fixed seed, so it looks the same every time the game loads.
+function tileSeed(name) {
+  return 1000 + TILE_NAMES.indexOf(name) * 7919;
+}
+
+// Draw one tile and return its raw pixels (RGBA).
 export function paintTile(name) {
-  const index = TILE_NAMES.indexOf(name);
-  if (index === -1) throw new Error(`No texture called "${name}"`);
+  if (!TILE_NAMES.includes(name)) throw new Error(`No texture called "${name}"`);
   const tile = new Tile();
-  PAINTERS[name](tile, makeRandom(1000 + index * 7919));
+  PAINTERS[name](tile, makeRandom(tileSeed(name)));
   return tile.pixels;
 }
 
